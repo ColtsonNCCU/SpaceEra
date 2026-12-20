@@ -4,7 +4,7 @@
 ; ==========================================
 
 ; Debug 選單開關（發布正式版時改為 0）
-#DIM CONST DEBUG_MODE = 1
+#DIM CONST DEBUG_MODE = 0
 
 ; 時段常數 (TIME)
 #DIM CONST TIME_MORNING = 0
