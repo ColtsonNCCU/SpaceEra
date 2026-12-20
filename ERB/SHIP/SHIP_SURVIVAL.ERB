@@ -1,0 +1,263 @@
+﻿; ==========================================
+; ERB/SHIP/SHIP_SURVIVAL.ERB
+; 階段四之二：每日資源消耗結算、短缺懲罰、燃料歸零緊急救援與 Game Over
+; ==========================================
+
+; ------------------------------------------
+; 每日資源消耗結算（晚上 TIME == 2 且 FLAG:10 == 1 時執行一次）
+; ------------------------------------------
+@SHIP_DAILY_RESOURCE_CONSUMPTION
+#DIM NAV_BONUS
+#DIM FUEL_MOD
+#DIM FUEL_COST
+#DIM FOOD_SUM
+#DIM WATER_SUM
+#DIM FOOD_COST
+#DIM WATER_COST
+#DIM IDX
+
+IF FLAG:10 != SHIP_STATE_SAILING || FLAG:209 != 0
+	RETURN 0
+ENDIF
+
+; 1. 計算每日燃料消耗：FLAG:107 * (100 + FLAG:108 - 導航加成) / 100
+NAV_BONUS = 0
+SELECTCASE GET_CREW_SPEC_TIER(SPEC_NAV)
+	CASE 2
+		NAV_BONUS = 10
+	CASE 1
+		NAV_BONUS = 5
+ENDSELECT
+FUEL_MOD = MAX(0, 100 + FLAG:108 - NAV_BONUS)
+FUEL_COST = MAX(0, FLAG:107 * FUEL_MOD / 100)
+FLAG:108 = 0
+
+FLAG:100 = MAX(0, FLAG:100 - FUEL_COST)
+FLAG:204 -= FUEL_COST
+
+; 2. 計算每日食物與飲用水消耗（加總主角與所有在籍船員 CFLAG:10 == 1）
+FOOD_SUM = 0
+WATER_SUM = 0
+FOR IDX, 0, CHARANUM
+	IF IDX == MASTER || CFLAG:IDX:10 == 1
+		FOOD_SUM += CFLAG:IDX:13
+		WATER_SUM += CFLAG:IDX:14
+	ENDIF
+NEXT
+
+; 若有「後勤」專長：副官 -5％、一般船員 -2％
+SELECTCASE GET_CREW_SPEC_TIER(SPEC_LOGISTICS)
+	CASE 2
+		FOOD_SUM = FOOD_SUM * 95 / 100
+		WATER_SUM = WATER_SUM * 95 / 100
+	CASE 1
+		FOOD_SUM = FOOD_SUM * 98 / 100
+		WATER_SUM = WATER_SUM * 98 / 100
+ENDSELECT
+
+FOOD_COST = MAX(0, FOOD_SUM)
+WATER_COST = MAX(0, WATER_SUM)
+
+FLAG:101 = MAX(0, FLAG:101 - FOOD_COST)
+FLAG:102 = MAX(0, FLAG:102 - WATER_COST)
+FLAG:207 -= FOOD_COST
+FLAG:208 -= WATER_COST
+
+FLAG:209 = 1
+
+DRAWLINE
+SETCOLOR COLOR_SYSTEM
+PRINTFORML 【每日補給消耗結算】
+RESETCOLOR
+PRINTFORML ・燃料消耗　：-{FUEL_COST}（剩餘：{FLAG:100}/{FLAG:104}）
+PRINTFORML ・食物消耗　：-{FOOD_COST}（剩餘：{FLAG:101}/{FLAG:105}）
+PRINTFORML ・飲用水消耗：-{WATER_COST}（剩餘：{FLAG:102}/{FLAG:106}）
+
+IF FLAG:101 <= 0 || FLAG:102 <= 0
+	SETCOLOR COLOR_WARN
+	IF FLAG:101 <= 0 && FLAG:102 <= 0
+		PRINTFORML 【嚴重警告】船上的食物與飲用水已雙雙耗盡！今晚無法休息且將扣減體力！
+	ELSEIF FLAG:101 <= 0
+		PRINTFORML 【警告】船上的食物已耗盡！今晚睡覺將無法恢復體力！
+	ELSE
+		PRINTFORML 【警告】船上的飲用水已耗盡！今晚睡覺將無法恢復體力！
+	ENDIF
+	RESETCOLOR
+ENDIF
+
+RETURN 0
+
+; ------------------------------------------
+; 燃料歸零緊急救援判定
+; 回傳值：1 = 已觸發緊急救援並完成拖船結算；0 = 燃料仍足夠，正常繼續
+; ------------------------------------------
+@SHIP_CHECK_FUEL_EMERGENCY
+#DIM TRAVELED_DAYS
+#DIM NEAREST_DIST
+#DIM TOW_FEE
+#DIM HALF_REWARD
+
+IF FLAG:10 != SHIP_STATE_SAILING || FLAG:100 > 0
+	RETURN 0
+ENDIF
+
+TRAVELED_DAYS = MAX(0, FLAG:16 - FLAG:13)
+NEAREST_DIST = MIN(TRAVELED_DAYS, FLAG:13)
+TOW_FEE = TOW_BASE_FEE + NEAREST_DIST * TOW_DAY_FEE
+
+DRAWLINE
+SETCOLOR COLOR_WARN
+PRINTFORML 【緊急狀況｜主推進燃料耗盡！】
+RESETCOLOR
+PRINTFORML 運輸船的主反應爐因燃料歸零而熄火，船隻只能靠慣性在航道上漂流……
+PRINTFORML %CALLNAME:TARGET% 立即向最近的港口管制台發送了救援拖船請求。
+PRINTFORML （已航行 {TRAVELED_DAYS} 天／距目的地尚餘 {FLAG:13} 天／最近港口距離：{NEAREST_DIST} 天）
+PRINTFORML 拖船救援費用：{TOW_FEE} Cr
+WAIT
+
+IF TRAVELED_DAYS <= FLAG:13
+	; 拖回出發港：取消委託（無報酬），扣除拖船費
+	PRINTFORML 救援拖船抵達並將你們拖回出發港【%GET_STATION_NAME(FLAG:11)%】。
+	PRINTFORML 本次運輸委託已取消（無報酬），需支付拖船費 {TOW_FEE} Cr。
+	IF MONEY < TOW_FEE
+		CALL SHIP_GAME_OVER("信用點不足以支付緊急拖船費，運輸船遭到港口管理處依法扣押……")
+		RETURN 1
+	ENDIF
+	MONEY -= TOW_FEE
+	FLAG:201 -= TOW_FEE
+	FLAG:14 = 0
+	FLAG:15 = 0
+	FLAG:13 = 0
+	FLAG:16 = 0
+	FLAG:3 = 0
+	FLAG:10 = SHIP_STATE_DOCKED
+	FLAG:1 = FLAG:11 + 1
+	PRINTFORMW 已扣除拖船費 {TOW_FEE} Cr（剩餘信用點：{MONEY} Cr）。翌日將於出發港重整旗鼓。
+ELSE
+	; 拖往目的地港：報酬減半，結算後扣除拖船費
+	HALF_REWARD = FLAG:15 / 2
+	PRINTFORML 由於已接近目的地，救援拖船將你們拖往目的地港【%GET_STATION_NAME(FLAG:12)%】！
+	PRINTFORML 委託視同完成但報酬減半（+{HALF_REWARD} Cr），扣除拖船費 {TOW_FEE} Cr。
+	IF MONEY + HALF_REWARD < TOW_FEE
+		CALL SHIP_GAME_OVER("即使扣除減半委託報酬，信用點仍不足以支付緊急拖船費，運輸船遭到扣押……")
+		RETURN 1
+	ENDIF
+	MONEY = MONEY + HALF_REWARD - TOW_FEE
+	FLAG:201 += (HALF_REWARD - TOW_FEE)
+	FLAG:11 = FLAG:12
+	FLAG:1 = FLAG:11 + 1
+	FLAG:14 = 0
+	FLAG:15 = 0
+	FLAG:13 = 0
+	FLAG:16 = 0
+	FLAG:3 = 0
+	FLAG:10 = SHIP_STATE_DOCKED
+	PRINTFORMW 結算後信用點為 {MONEY} Cr。翌日將於 %GET_STATION_NAME(FLAG:11)% 靠泊整頓。
+ENDIF
+
+; 重置當日暫存並推進至隔日早上
+BASE:MASTER:0 = MAXBASE:MASTER:0
+FLAG:2 = 0
+FLAG:200 = SIGNAL_NONE
+FLAG:201 = 0
+FLAG:202 = 0
+FLAG:203 = 0
+FLAG:204 = 0
+FLAG:205 = 0
+FLAG:206 = 0
+FLAG:207 = 0
+FLAG:208 = 0
+FLAG:209 = 0
+DAY += 1
+TIME = TIME_MORNING
+RETURN 1
+
+; ------------------------------------------
+; 航行夜間睡覺之體力回復／短缺懲罰與 Game Over 判定
+; ------------------------------------------
+@SHIP_SLEEP_SURVIVAL_CHECK
+IF FLAG:101 <= 0 && FLAG:102 <= 0
+	BASE:MASTER:0 -= SHORTAGE_STAMINA_PENALTY
+	SETCOLOR COLOR_WARN
+	PRINTFORML 因為缺水又缺糧，你在飢渴交加中勉強度過了一夜……（體力 -{SHORTAGE_STAMINA_PENALTY}）
+	RESETCOLOR
+	IF BASE:MASTER:0 <= 0
+		BASE:MASTER:0 = 0
+		CALL SHIP_GAME_OVER("糧食與飲用水雙雙耗盡，艦長因極度脫水與飢餓倒在艦橋上……")
+		RETURN 1
+	ENDIF
+ELSEIF FLAG:101 <= 0 || FLAG:102 <= 0
+	SETCOLOR COLOR_WARN
+	PRINTFORML 因為補給短缺，你在飢餓或口渴中輾轉難眠……（今晚無法恢復體力）
+	RESETCOLOR
+ELSE
+	BASE:MASTER:0 = MAXBASE:MASTER:0
+ENDIF
+RETURN 0
+
+; ------------------------------------------
+; Game Over 統一處理
+; ------------------------------------------
+@SHIP_GAME_OVER(REASON)
+#DIMS REASON
+DRAWLINE
+SETCOLOR COLOR_WARN
+PRINTFORML ════════════════════════════════════
+PRINTFORML 　　　　　　G A M E   O V E R
+PRINTFORML ════════════════════════════════════
+RESETCOLOR
+PRINTFORML %REASON%
+DRAWLINE
+PRINTFORML [0] 讀取存檔
+PRINTFORML [1] 返回標題畫面
+PRINTFORML [99] 離開遊戲
+INPUT
+SELECTCASE RESULT
+	CASE 0
+		LOADGAME
+		RESTART
+	CASE 1
+		RESETDATA
+		BEGIN TITLE
+	CASE 99
+		QUIT
+	CASEELSE
+		RESTART
+ENDSELECT
+RETURN 0
+
+; ------------------------------------------
+; 每日船員薪資結算（每晚於港口過夜或航行夜間執行）
+; ------------------------------------------
+@SHIP_DAILY_SALARY_SETTLEMENT
+#DIM IDX
+#DIM TOTAL_PAID
+#DIM UNPAID_CNT
+
+TOTAL_PAID = 0
+UNPAID_CNT = 0
+
+FOR IDX, 1, CHARANUM
+	IF CFLAG:IDX:10 == 1 && CFLAG:IDX:15 > 0
+		IF MONEY >= CFLAG:IDX:15
+			MONEY -= CFLAG:IDX:15
+			TOTAL_PAID += CFLAG:IDX:15
+			FLAG:201 -= CFLAG:IDX:15
+		ELSE
+			TOTAL_PAID += MONEY
+			FLAG:201 -= MONEY
+			MONEY = 0
+			CFLAG:IDX:0 -= SALARY_UNPAID_PENALTY
+			UNPAID_CNT += 1
+			SETCOLOR COLOR_WARN
+			PRINTFORML 【欠薪警告】無法支付 %CALLNAME:IDX% 的今日薪資（{CFLAG:IDX:15} Cr）！%CALLNAME:IDX% 好感度 -{SALARY_UNPAID_PENALTY}（目前：{CFLAG:IDX:0}）。
+			RESETCOLOR
+		ENDIF
+	ENDIF
+NEXT
+
+FLAG:210 = TOTAL_PAID
+IF TOTAL_PAID > 0 || UNPAID_CNT > 0
+	PRINTFORML ・今日船員薪資支出：{TOTAL_PAID} Cr（剩餘信用點：{MONEY} Cr）
+ENDIF
+RETURN 0

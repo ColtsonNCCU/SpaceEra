@@ -1,0 +1,116 @@
+﻿; ==========================================
+; ERB/SYSTEM/SYSTEM_PROLOGUE.ERB
+; 序章｜首次登船與開局自訂
+; ==========================================
+
+@SYSTEM_PROLOGUE
+DRAWLINE
+TRYCCALLFORM EVENT_PROLOGUE
+CATCH
+	PRINTFORML 你剛考取宇宙航行執照，在加利略太空站的跳蚤市場以極低價格買下這艘老舊的小型運輸船。
+	PRINTFORML 踏上艦橋、啟動主電源後，原本沉寂的控制台亮起微光——
+	PRINTFORML 系統裡竟然「買一送一」附帶了一位內建的 AI 助理！
+	WAIT
+ENDCATCH
+
+; 呼叫口上：首次報到（若無專屬/泛用口上則由占位處理）
+CALL KOJO_CALL("BRIDGE_TALK", TIME_MORNING, 0)
+
+CALL SYSTEM_CUSTOMIZE_MASTER
+CALL SYSTEM_CUSTOMIZE_NAVI
+
+DRAWLINE
+PRINTFORML 一切準備就緒。加利略太空站的港口作業正等著你這位新晉艦長。
+WAIT
+RETURN 0
+
+; ------------------------------------------
+; 主角自訂
+; ------------------------------------------
+@SYSTEM_CUSTOMIZE_MASTER
+#DIMS INPUT_NAME
+WHILE 1
+	DRAWLINE
+	PRINTFORML 【艦長資料設定】目前稱呼：%CALLNAME:MASTER%　體力上限：{MAXBASE:MASTER:0}
+	PRINTFORML [0] 更改艦長名稱（目前：%CALLNAME:MASTER%）
+	PRINTFORML [1] 調整出身背景（決定基礎體力上限）
+	PRINTFORML [2] 確認完畢，繼續
+	INPUT
+	SELECTCASE RESULT
+		CASE 0
+			PRINTFORML 請輸入艦長名稱（留空則維持「%CALLNAME:MASTER%」）：
+			INPUTS
+			INPUT_NAME = %RESULTS%
+			IF STRLENS(INPUT_NAME) > 0
+				NAME:MASTER = %INPUT_NAME%
+				CALLNAME:MASTER = %INPUT_NAME%
+				PRINTFORMW 艦長名稱已設定為「%CALLNAME:MASTER%」。
+			ENDIF
+		CASE 1
+			PRINTFORML 請選擇艦長出身背景：
+			PRINTFORML [0] 學院優等生（標準體力：100）
+			PRINTFORML [1] 軌道工程技師（強健體魄：體力 120）
+			PRINTFORML [2] 自由航線老手（均衡適應：體力 110）
+			INPUT
+			SELECTCASE RESULT
+				CASE 0
+					MAXBASE:MASTER:0 = 100
+				CASE 1
+					MAXBASE:MASTER:0 = 120
+				CASE 2
+					MAXBASE:MASTER:0 = 110
+				CASEELSE
+					PRINTFORMW 無效的輸入，維持目前設定。
+			ENDSELECT
+			BASE:MASTER:0 = MAXBASE:MASTER:0
+			PRINTFORMW 體力上限已設定為 {MAXBASE:MASTER:0}。
+		CASE 2
+			BREAK
+		CASEELSE
+			PRINTFORMW 無效的輸入，請重新選擇。
+	ENDSELECT
+WEND
+RETURN 0
+
+; ------------------------------------------
+; NAVI 自訂（名稱與輔助專長）
+; ------------------------------------------
+@SYSTEM_CUSTOMIZE_NAVI
+#DIMS INPUT_NAME
+WHILE 1
+	DRAWLINE
+	PRINTFORML 【內建 AI 副官設定】目前名稱：%CALLNAME:TARGET%　輔助專長：%GET_SPEC_NAME(CFLAG:TARGET:12)%
+	PRINTFORML [0] 更改 AI 副官名稱（預設：NAVI）
+	PRINTFORML [1] 選擇輔助專長（導航／談判／後勤）
+	PRINTFORML [2] 確認完畢，啟動艦橋系統
+	INPUT
+	SELECTCASE RESULT
+		CASE 0
+			PRINTFORML 請輸入 AI 副官名稱（留空則維持「%CALLNAME:TARGET%」）：
+			INPUTS
+			INPUT_NAME = %RESULTS%
+			IF STRLENS(INPUT_NAME) > 0
+				NAME:TARGET = %INPUT_NAME%
+				CALLNAME:TARGET = %INPUT_NAME%
+				PRINTFORMW AI 副官名稱已設定為「%CALLNAME:TARGET%」。
+			ENDIF
+		CASE 1
+			PRINTFORML 請選擇 %CALLNAME:TARGET% 的核心輔助專長：
+			PRINTFORML [1] 導航（降低燃料消耗）
+			PRINTFORML [2] 談判（提高委託報酬）
+			PRINTFORML [3] 後勤（降低食物與飲用水消耗）
+			INPUT
+			SELECTCASE RESULT
+				CASE SPEC_NAV, SPEC_NEGOTIATE, SPEC_LOGISTICS
+					CFLAG:TARGET:12 = RESULT
+					PRINTFORMW 輔助專長已設定為「%GET_SPEC_NAME(CFLAG:TARGET:12)%」。
+				CASEELSE
+					PRINTFORMW 無效的輸入，維持目前專長。
+			ENDSELECT
+		CASE 2
+			BREAK
+		CASEELSE
+			PRINTFORMW 無效的輸入，請重新選擇。
+	ENDSELECT
+WEND
+RETURN 0

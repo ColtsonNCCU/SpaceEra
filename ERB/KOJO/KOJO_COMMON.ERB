@@ -1,0 +1,263 @@
+﻿; 目標路徑：ERB/KOJO/KOJO_COMMON.ERB
+; 編碼：UTF-8 (with BOM)
+; 說明：泛用口上降級介面（適用於蘭頓、亞當斯、伊莉莎白等任一人類副官）
+; 更新：階段五調整語氣以適用任一人類副官，並補齊海盜接戰與欠薪反應
+
+; ===========================================================================
+; @KOJO_COMMON_BRIDGE_TALK(ARG_TIME, ARG_EXTRA)
+; 用途：日常艦橋對話（早／午／晚）
+; ===========================================================================
+@KOJO_COMMON_BRIDGE_TALK(ARG_TIME, ARG_EXTRA)
+#DIM ARG_TIME
+#DIM ARG_EXTRA
+
+IF CFLAG:TARGET:50 > 0
+	SETCOLOR CFLAG:TARGET:50
+ENDIF
+
+SELECTCASE ARG_TIME
+	CASE 0
+		IF FLAG:10 == 1
+			PRINTFORML 「早安，艦長。目前距離目的地還有 {FLAG:13} 天航程，需要我配合進行哪項艦艇整備？」
+		ELSE
+			IF CFLAG:TARGET:0 >= 30
+				PRINTFORML 「早安，艦長。停靠期間的補給與名單都幫你理了一遍，今天打算從哪邊開始？」
+			ELSE
+				PRINTFORML 「早安，艦長。今天的系統與作業清單都已經確認完畢了。」
+			ENDIF
+		ENDIF
+	CASE 1
+		IF RAND:2 == 0
+			PRINTFORML 「目前航線狀況平穩，有任何指令隨時告訴我。」
+		ELSE
+			PRINTFORML 「這段航程挺安靜的，正好可以趁現在檢查一下船上各種裝備狀態。」
+		ENDIF
+	CASE 2
+		PRINTFORML 「今天的行程辛苦了，艦長。早點休息，明天還要繼續趕路呢。」
+ENDSELECT
+
+RESETCOLOR
+RETURN 1
+
+; ===========================================================================
+; @KOJO_COMMON_RESOURCE_CHANGE(ARG_RES_TYPE, ARG_DELTA)
+; 用途：資源增減、送禮、補給與欠薪反應
+; 參數：ARG_RES_TYPE (0=信用點、1=聲譽、2=燃料、3=體力、4=好感度、
+;                     5=船體耐久、6=食物、7=飲用水)
+; ===========================================================================
+@KOJO_COMMON_RESOURCE_CHANGE(ARG_RES_TYPE, ARG_DELTA)
+#DIM ARG_RES_TYPE
+#DIM ARG_DELTA
+
+IF CFLAG:TARGET:50 > 0
+	SETCOLOR CFLAG:TARGET:50
+ENDIF
+
+SELECTCASE ARG_RES_TYPE
+	CASE 0
+		IF ARG_DELTA > 0
+			PRINTFORML 「資金有所增加，這是個不錯的進展。」
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「產生了一筆開銷，接下來要留意預算狀況。」
+		ENDIF
+	CASE 1
+		IF ARG_DELTA > 0
+			PRINTFORML 「我們的名聲似乎比先前更好一些了。」
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「這次行動似乎對聲譽有些影響。」
+		ENDIF
+	CASE 2
+		IF ARG_DELTA > 0
+			IF RAND:2 == 0
+				PRINTFORML 「燃料已順利入庫 {ARG_DELTA} 單位，推進槽存量已更新。」
+			ELSE
+				PRINTFORML 「完成燃料補給 {ARG_DELTA} 單位，可以更安心地規劃下一段航線了。」
+			ENDIF
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「燃料消耗已記錄，請留意剩餘存量。」
+		ENDIF
+	CASE 3
+		IF ARG_DELTA >= 20
+			PRINTFORML 「精神一口氣回復 {ARG_DELTA} 點呢，不過還是別太勉強自己喔。」
+		ELSEIF ARG_DELTA > 0
+			PRINTFORML 「看起來精神回復了不少呢。」
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「請別太勉強自己，記得適時休息。」
+		ENDIF
+	CASE 4
+		IF ARG_DELTA >= 10
+			PRINTFORML 「這是送給我的禮物嗎？謝謝艦長，我會好好珍惜的。」
+		ELSEIF ARG_DELTA > 0
+			PRINTFORML 「能與艦長共事，感覺很不錯。」
+		ELSEIF ARG_DELTA <= -20
+			PRINTFORML 「……艦長，如果連約好的待遇都無法兌現，我很難保證船員能安心留下來。」
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「……我記下這次的決定了。」
+		ENDIF
+	CASE 5
+		IF ARG_DELTA > 0
+			PRINTFORML 「船體耐久已經獲得修補，目前狀況穩定了一些。」
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「船體出現了些許損傷，請留意後續維修。」
+		ENDIF
+	CASE 6
+		IF ARG_DELTA > 0
+			IF RAND:2 == 0
+				PRINTFORML 「食物補給 {ARG_DELTA} 單位已確認入庫。」
+			ELSE
+				PRINTFORML 「已將 {ARG_DELTA} 單位食物收入儲藏櫃，航行中的基本口糧沒問題了。」
+			ENDIF
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「今日的食物消耗已記錄完成。」
+		ENDIF
+	CASE 7
+		IF ARG_DELTA > 0
+			IF RAND:2 == 0
+				PRINTFORML 「飲用水已補充 {ARG_DELTA} 單位，水箱狀態正常。」
+			ELSE
+				PRINTFORML 「飲用水存量增加 {ARG_DELTA} 單位，淨水系統運轉良好。」
+			ENDIF
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「今日的飲用水消耗已記錄完成。」
+		ENDIF
+ENDSELECT
+
+RESETCOLOR
+RETURN 1
+
+; ===========================================================================
+; @KOJO_COMMON_EVENT_REACT(ARG_EVENT_ID, ARG_CHOICE)
+; 用途：航行事件選項反應（1=求救訊號、2=聯邦盤查、3=漂流殘骸）
+; ===========================================================================
+@KOJO_COMMON_EVENT_REACT(ARG_EVENT_ID, ARG_CHOICE)
+#DIM ARG_EVENT_ID
+#DIM ARG_CHOICE
+
+IF CFLAG:TARGET:50 > 0
+	SETCOLOR CFLAG:TARGET:50
+ENDIF
+
+SELECTCASE ARG_EVENT_ID
+	CASE 1
+		SELECTCASE ARG_CHOICE
+			CASE 0
+				IF FLAG:200 == 1
+					PRINTFORML 「總算順利救下對方了，沒白費我們這趟偏航。」
+				ELSEIF FLAG:200 == 2
+					PRINTFORML 「敵艦亮出武裝了！是海盜的陷阱，艦長，準備迎戰！」
+				ELSE
+					PRINTFORML 「既然決定前往確認，我會保持警戒的。」
+				ENDIF
+			CASE 1
+				PRINTFORML 「已經將相關訊號回報給聯邦方面，這樣比較穩妥。」
+			CASE 2
+				PRINTFORML 「保持原速通過嗎……明白了，我會持續監測周圍航道。」
+		ENDSELECT
+	CASE 2
+		SELECTCASE ARG_CHOICE
+			CASE 0
+				PRINTFORML 「配合檢查確實最穩當，辛苦艦長了。」
+			CASE 1
+				PRINTFORML 「花點費用省去麻煩……希望不要太常遇到這種情況。」
+			CASE 2
+				PRINTFORML 「居然直接質疑聯邦的盤查程序，艦長很有膽量呢。」
+		ENDSELECT
+	CASE 3
+		SELECTCASE ARG_CHOICE
+			CASE 0
+				PRINTFORML 「打撈作業已經結束，辛苦艦長操作機械臂了。」
+			CASE 1
+				PRINTFORML 「已經完成座標回報，這樣對經過的船隻也更安全。」
+			CASE 2
+				PRINTFORML 「節省燃料優先嗎，我會維持目前的航線與速度。」
+		ENDSELECT
+ENDSELECT
+
+RESETCOLOR
+RETURN 1
+
+; ===========================================================================
+; @KOJO_COMMON_VOYAGE_COMMENT(ARG_1, ARG_2)
+; 用途：航行中主畫面之簡短泛用評語（共 19 句）
+; 構成：燃料 4 句 + 食物 4 句 + 飲用水 4 句 + 船體耐久 4 句 + 日常閒聊 3 句
+; ===========================================================================
+@KOJO_COMMON_VOYAGE_COMMENT(ARG_1, ARG_2)
+#DIM ARG_1
+#DIM ARG_2
+#DIM L_CAT
+#DIM L_PCT
+#DIM L_MAX
+#DIM L_IDLE
+
+IF CFLAG:TARGET:50 > 0
+	SETCOLOR CFLAG:TARGET:50
+ENDIF
+
+L_CAT = RAND:5
+SELECTCASE L_CAT
+	CASE 0
+		L_MAX = MAX(1, FLAG:104)
+		L_PCT = FLAG:100 * 100 / L_MAX
+		IF L_PCT >= 75
+			PRINTFORML 「燃料存量相當充足，目前航行很順利。」
+		ELSEIF L_PCT >= 50
+			PRINTFORML 「燃料維持在安全範圍內，持續監測消耗中。」
+		ELSEIF L_PCT >= 25
+			PRINTFORML 「燃料剩餘不多了，下次進港請記得補充。」
+		ELSE
+			PRINTFORML 「燃料已經相當吃緊，請務必留意航線與距離。」
+		ENDIF
+
+	CASE 1
+		L_MAX = MAX(1, FLAG:105)
+		L_PCT = FLAG:101 * 100 / L_MAX
+		IF L_PCT >= 75
+			PRINTFORML 「食物庫存充裕，不用擔心補給問題。」
+		ELSEIF L_PCT >= 50
+			PRINTFORML 「食物存量正常，航程上還夠支應。」
+		ELSEIF L_PCT >= 25
+			PRINTFORML 「食物存量低於一半，進港時記得補貨。」
+		ELSE
+			PRINTFORML 「食物儲備快要用盡了，請盡快安排補給。」
+		ENDIF
+
+	CASE 2
+		L_MAX = MAX(1, FLAG:106)
+		L_PCT = FLAG:102 * 100 / L_MAX
+		IF L_PCT >= 75
+			PRINTFORML 「飲用水儲備充足，過濾系統運轉正常。」
+		ELSEIF L_PCT >= 50
+			PRINTFORML 「飲用水存量穩定，目前一切正常。」
+		ELSEIF L_PCT >= 25
+			PRINTFORML 「飲用水水位偏低，建議留意後續消耗。」
+		ELSE
+			PRINTFORML 「飲用水嚴重不足，請注意船員的健康狀態。」
+		ENDIF
+
+	CASE 3
+		L_MAX = MAX(1, FLAG:109)
+		L_PCT = FLAG:103 * 100 / L_MAX
+		IF L_PCT >= 75
+			PRINTFORML 「船體耐久狀況良好，各區段都很穩定。」
+		ELSEIF L_PCT >= 50
+			PRINTFORML 「船體有些許磨損，方便時可以做點修補。」
+		ELSEIF L_PCT >= 25
+			PRINTFORML 「船體耐久偏低，建議盡快安排檢修。」
+		ELSE
+			PRINTFORML 「船體狀況岌岌可危，請立刻進行緊急修補。」
+		ENDIF
+
+	CASE 4
+		L_IDLE = RAND:3
+		SELECTCASE L_IDLE
+			CASE 0
+				PRINTFORML 「今天的航道相當平靜，適合整理一下艦內雜務。」
+			CASE 1
+				PRINTFORML 「宇宙比想像中還要安靜呢，艦長也要記得適時休息。」
+			CASE 2
+				PRINTFORML 「目前所有儀表讀數皆正常，隨時準備接收指令。」
+		ENDSELECT
+ENDSELECT
+
+RESETCOLOR
+RETURN 1

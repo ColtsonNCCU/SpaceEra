@@ -1,0 +1,239 @@
+﻿; ==========================================
+; ERB/SHIP/SHIP_CREW.ERB
+; 階段五：招募板（僱用／解僱）、更換副官與雙階專長判定
+; ==========================================
+
+; ------------------------------------------
+; 計算目前在船人類船員數（不含主角 0 與內建 AI 1）
+; ------------------------------------------
+@COUNT_HUMAN_CREW
+#FUNCTION
+#DIM IDX
+#DIM CNT
+CNT = 0
+FOR IDX, 2, CHARANUM
+	IF CFLAG:IDX:10 == 1
+		CNT += 1
+	ENDIF
+NEXT
+RETURNF CNT
+
+; ------------------------------------------
+; 雙階專長判定（船員 vs 副官擇一觸發）
+; 回傳：2 = 副官觸發；1 = 一般船員觸發；0 = 無人持有此專長
+; ------------------------------------------
+@GET_CREW_SPEC_TIER(ARG_SPEC)
+#FUNCTION
+#DIM ARG_SPEC
+#DIM IDX
+
+IF TARGET >= 1 && TARGET < CHARANUM && CFLAG:TARGET:10 == 1 && CFLAG:TARGET:12 == ARG_SPEC
+	RETURNF 2
+ENDIF
+
+FOR IDX, 1, CHARANUM
+	IF IDX != TARGET && CFLAG:IDX:10 == 1 && CFLAG:IDX:12 == ARG_SPEC
+		RETURNF 1
+	ENDIF
+NEXT
+RETURNF 0
+
+; ------------------------------------------
+; 取得專長「船員／副官」雙階說明文字
+; ------------------------------------------
+@GET_SPEC_CREW_DESC(ARG_SPEC)
+#FUNCTIONS
+#DIM ARG_SPEC
+SELECTCASE ARG_SPEC
+	CASE SPEC_NAV
+		RETURNF "每日燃料消耗 -5％"
+	CASE SPEC_NEGOTIATE
+		RETURNF "委託報酬 +5％"
+	CASE SPEC_LOGISTICS
+		RETURNF "每日食／水消耗 -2％"
+	CASE SPEC_RECON
+		RETURNF "雷達偵測 +1"
+	CASE SPEC_GUNNER
+		RETURNF "武器命中率 +5％"
+	CASEELSE
+		RETURNF "無效果"
+ENDSELECT
+
+@GET_SPEC_ADJUTANT_DESC(ARG_SPEC)
+#FUNCTIONS
+#DIM ARG_SPEC
+SELECTCASE ARG_SPEC
+	CASE SPEC_NAV
+		RETURNF "每日燃料消耗 -10％"
+	CASE SPEC_NEGOTIATE
+		RETURNF "委託報酬 +10％"
+	CASE SPEC_LOGISTICS
+		RETURNF "每日食／水消耗 -5％"
+	CASE SPEC_RECON
+		RETURNF "雷達偵測 +2、命中率 +5％"
+	CASE SPEC_GUNNER
+		RETURNF "武器命中率 +10％、爆擊率 +5％"
+	CASEELSE
+		RETURNF "無效果"
+ENDSELECT
+
+; ------------------------------------------
+; 港口招募板（僱用與解僱人類船員）
+; ------------------------------------------
+@SHIP_RECRUIT_MENU
+#DIM IDX
+#DIM SEL_CHARA
+#DIM HUMAN_CNT
+#DIM HAS_LIST
+
+WHILE 1
+	HUMAN_CNT = COUNT_HUMAN_CREW()
+	DRAWLINE
+	SETCOLOR COLOR_SYSTEM
+	PRINTFORML 【港口招募板｜%GET_STATION_NAME(FLAG:11)%】
+	RESETCOLOR
+	PRINTFORML 持有信用點：{MONEY} Cr｜人類船員床位：{HUMAN_CNT}/{FLAG:110}
+	DRAWLINE
+
+	HAS_LIST = 0
+	PRINTFORML ── 本站可招募人員 ──
+	FOR IDX, 2, CHARANUM
+		IF CFLAG:IDX:10 == 0 && CFLAG:IDX:17 == FLAG:11
+			PRINTFORML [{IDX}] %NAME:IDX, 14, LEFT%｜專長：%GET_SPEC_NAME(CFLAG:IDX:12), 6, LEFT%｜招募費：{CFLAG:IDX:16} Cr｜日薪：{CFLAG:IDX:15} Cr
+			HAS_LIST = 1
+		ENDIF
+	NEXT
+	IF !HAS_LIST
+		PRINTFORML （本站目前無可招募人員）
+	ENDIF
+
+	PRINTL
+	PRINTFORML ── 目前在船人類船員 ──
+	HAS_LIST = 0
+	FOR IDX, 2, CHARANUM
+		IF CFLAG:IDX:10 == 1
+			PRINTFORML [{IDX}] %NAME:IDX, 14, LEFT%｜專長：%GET_SPEC_NAME(CFLAG:IDX:12), 6, LEFT%｜日薪：{CFLAG:IDX:15} Cr｜好感度：{CFLAG:IDX:0}
+			HAS_LIST = 1
+		ENDIF
+	NEXT
+	IF !HAS_LIST
+		PRINTFORML （目前船上尚未僱用人類船員）
+	ENDIF
+
+	DRAWLINE
+	PRINTFORML 請輸入船員編號查看詳細資料與僱用／解僱，或輸入 [0] 返回：
+	INPUT
+	SEL_CHARA = RESULT
+	IF SEL_CHARA == 0
+		BREAK
+	ENDIF
+	IF SEL_CHARA < 2 || SEL_CHARA >= CHARANUM
+		PRINTFORMW 無效的輸入，請重新選擇。
+		CONTINUE
+	ENDIF
+	IF CFLAG:SEL_CHARA:10 == 0 && CFLAG:SEL_CHARA:17 != FLAG:11
+		PRINTFORMW 該船員不在本港口，無法招募或管理。
+		CONTINUE
+	ENDIF
+
+	CALL SHIP_CREW_DETAIL_ACTION(SEL_CHARA)
+WEND
+RETURN 0
+
+; ------------------------------------------
+; 船員詳細資料與僱用／解僱確認
+; ------------------------------------------
+@SHIP_CREW_DETAIL_ACTION(ARG_CHARA)
+#DIM ARG_CHARA
+#DIM HUMAN_CNT
+
+DRAWLINE
+PRINTFORML 【船員履歷｜%NAME:ARG_CHARA%】
+PRINTFORML ・在籍狀態：\@ CFLAG:ARG_CHARA:10 == 1 ? 在船上 # 待招募 \@
+PRINTFORML ・專長　　：%GET_SPEC_NAME(CFLAG:ARG_CHARA:12)%
+PRINTFORML 　├ 一般船員效果：%GET_SPEC_CREW_DESC(CFLAG:ARG_CHARA:12)%
+PRINTFORML 　└ 擔任副官效果：%GET_SPEC_ADJUTANT_DESC(CFLAG:ARG_CHARA:12)%
+PRINTFORML ・每日消耗：食物 {CFLAG:ARG_CHARA:13} ／ 飲用水 {CFLAG:ARG_CHARA:14}
+PRINTFORML ・每日薪資：{CFLAG:ARG_CHARA:15} Cr
+PRINTFORML ・招募費用：{CFLAG:ARG_CHARA:16} Cr
+PRINTFORML ・好感度　：{CFLAG:ARG_CHARA:0}
+DRAWLINE
+
+IF CFLAG:ARG_CHARA:10 == 0
+	PRINTFORML [1] 僱用 %CALLNAME:ARG_CHARA%（支付 {CFLAG:ARG_CHARA:16} Cr）
+	PRINTFORML [0] 返回招募板
+	INPUT
+	IF RESULT == 1
+		HUMAN_CNT = COUNT_HUMAN_CREW()
+		IF HUMAN_CNT >= FLAG:110
+			PRINTFORMW 人類船員床位已滿（{HUMAN_CNT}/{FLAG:110}），無法再僱用新船員！
+			RETURN 0
+		ENDIF
+		IF MONEY < CFLAG:ARG_CHARA:16
+			PRINTFORMW 信用點不足！僱用 %NAME:ARG_CHARA% 需要 {CFLAG:ARG_CHARA:16} Cr（目前持有：{MONEY} Cr）。
+			RETURN 0
+		ENDIF
+		MONEY -= CFLAG:ARG_CHARA:16
+		FLAG:201 -= CFLAG:ARG_CHARA:16
+		CFLAG:ARG_CHARA:10 = 1
+		PRINTFORMW 已僱用 %NAME:ARG_CHARA% 加入船員行列！花費 {CFLAG:ARG_CHARA:16} Cr。
+	ENDIF
+ELSE
+	IF CFLAG:ARG_CHARA:11 == 1
+		PRINTFORMW 該人員不可解僱。
+		RETURN 0
+	ENDIF
+	PRINTFORML [1] 解僱 %CALLNAME:ARG_CHARA%（好感度 -10，保留數值）
+	PRINTFORML [0] 返回招募板
+	INPUT
+	IF RESULT == 1
+		CFLAG:ARG_CHARA:10 = 0
+		CFLAG:ARG_CHARA:0 -= 10
+		IF TARGET == ARG_CHARA
+			TARGET = 1
+			PRINTFORML %CALLNAME:ARG_CHARA% 原為副官，已自動將副官職位交回給 %CALLNAME:TARGET%。
+		ENDIF
+		PRINTFORMW 已解僱 %NAME:ARG_CHARA%（好感度 -10，目前：{CFLAG:ARG_CHARA:0}）。
+	ENDIF
+ENDIF
+RETURN 0
+
+; ------------------------------------------
+; 更換副官（切換 TARGET，港口與航行中中午皆可使用）
+; ------------------------------------------
+@SHIP_CHANGE_ADJUTANT
+#DIM IDX
+#DIM SEL_ID
+#DIMS ADJ_MARK
+
+WHILE 1
+	DRAWLINE
+	SETCOLOR COLOR_SYSTEM
+	PRINTFORML 【更換副官（TARGET）】目前副官：%CALLNAME:TARGET%（%GET_SPEC_NAME(CFLAG:TARGET:12)%）
+	RESETCOLOR
+	DRAWLINE
+	FOR IDX, 1, CHARANUM
+		IF CFLAG:IDX:10 == 1
+			IF IDX == TARGET
+				ADJ_MARK = 【現任副官】
+			ELSE
+				ADJ_MARK = 　　　　　　
+			ENDIF
+			PRINTFORML [{IDX}] %CALLNAME:IDX, 12, LEFT% %ADJ_MARK%｜專長：%GET_SPEC_NAME(CFLAG:IDX:12), 6, LEFT%｜副官效果：%GET_SPEC_ADJUTANT_DESC(CFLAG:IDX:12)%
+		ENDIF
+	NEXT
+	PRINTFORML [0] 返回上級選單
+	INPUT
+	SEL_ID = RESULT
+	IF SEL_ID == 0
+		BREAK
+	ENDIF
+	IF SEL_ID < 1 || SEL_ID >= CHARANUM || CFLAG:SEL_ID:10 != 1
+		PRINTFORMW 無效的輸入或該角色不在船上。
+		CONTINUE
+	ENDIF
+	TARGET = SEL_ID
+	PRINTFORMW 已任命 %CALLNAME:TARGET% 為現任副官（效果：%GET_SPEC_ADJUTANT_DESC(CFLAG:TARGET:12)%）。
+	BREAK
+WEND
+RETURN 0

@@ -1,0 +1,195 @@
+﻿; 目標路徑：ERB/EVENT/EVENT_PREP.ERB
+; 編碼：UTF-8 (with BOM)
+; 說明：航行中早上「艦艇整備活動」事件（臨時修補、整理貨艙）
+; 更新：階段四之四改讀 FLAG:109 船體耐久上限，並重做「整理貨艙」道具掉落機率
+
+; ===========================================================================
+; @EVENT_PREP_REPAIR
+; 用途：航行中早上「臨時修補」
+; 效果：消耗體力 15、提升船體耐久 FLAG:103（上限 FLAG:109）、記錄 FLAG:205
+; ===========================================================================
+@EVENT_PREP_REPAIR
+#DIM L_HULL_MAX
+#DIM L_REPAIR
+#DIM L_ACTUAL
+
+IF TARGET <= 0 && CHARANUM > 1
+	TARGET = 1
+ENDIF
+
+L_HULL_MAX = MAX(1, FLAG:109)
+
+IF FLAG:103 >= L_HULL_MAX
+	PRINTFORMW 船體耐久目前已處於最佳狀態（{L_HULL_MAX}／{L_HULL_MAX}），暫時不需要進行臨時修補。
+	RETURN 0
+ENDIF
+
+IF BASE:MASTER:0 < 15
+	PRINTFORMW 體力不足（需要 15 點體力），建議先休息再進行修補作業。
+	RETURN 0
+ENDIF
+
+BASE:MASTER:0 -= 15
+L_REPAIR = 10 + RAND:6
+L_ACTUAL = MIN(L_HULL_MAX - FLAG:103, L_REPAIR)
+FLAG:103 += L_ACTUAL
+FLAG:205 += L_ACTUAL
+
+DRAWLINE
+PRINTFORML ── 艦艇整備・臨時修補 ──
+PRINTL
+PRINTFORML 你穿上簡易工作服，帶著焊接槍與密封膠巡視艦內幾處老化嚴重的接縫與管線。
+PRINTFORML 雖然沒辦法跟太空站的專業船塢相提並論，但至少把幾處發出異音的鬆動固定件重新鎖緊了。
+PRINTFORML 【消耗】體力 -15
+PRINTFORML 【回復】船體耐久 +{L_ACTUAL}（目前 {FLAG:103}／{L_HULL_MAX}）
+
+IF TARGET > 0
+	TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(5, L_ACTUAL)
+	CATCH
+		CALLFORM KOJO_COMMON_RESOURCE_CHANGE(5, L_ACTUAL)
+	ENDCATCH
+ENDIF
+
+PRINTFORMW ── 整備作業完成 ──
+DRAWLINE
+RETURN 1
+
+; ===========================================================================
+; @EVENT_PREP_CARGO
+; 用途：航行中早上「整理貨艙」
+; 效果：消耗體力 15，依 STORY.md 3.2 機率判定：
+;   50％（0～49） ：沒有收穫
+;   20％（50～69）：隨機獲得 1 件道具（ITEM:6/0/1/2/3 擇一）
+;   20％（70～89）：獲得隨機資源（燃料/食物/飲用水擇一，2～5 單位，不超上限）
+;   10％（90～99）：獲得隨機信用點（30～100）
+; ===========================================================================
+@EVENT_PREP_CARGO
+#DIM L_ROLL
+#DIM L_ITEM_ROLL
+#DIM L_ITEM_ID
+#DIMS L_ITEM_NAME
+#DIM L_RES_KIND
+#DIM L_AMT
+#DIM L_ACTUAL
+#DIM L_GAIN
+
+IF TARGET <= 0 && CHARANUM > 1
+	TARGET = 1
+ENDIF
+
+IF BASE:MASTER:0 < 15
+	PRINTFORMW 體力不足（需要 15 點體力），建議先休息再進行貨艙整理。
+	RETURN 0
+ENDIF
+
+BASE:MASTER:0 -= 15
+L_ROLL = RAND:100
+
+DRAWLINE
+PRINTFORML ── 艦艇整備・整理貨艙 ──
+PRINTL
+PRINTFORML 你花了一番功夫把貨艙內雜亂堆放的備用零件與前任船主留下的舊物重新分類歸位。
+PRINTFORML 【消耗】體力 -15
+
+IF L_ROLL < 50
+	; 50％：沒有收穫
+	PRINTFORML 除了幾捲打結的舊膠帶和滿地灰塵之外，這次並沒有發現什麼特別有用的東西。
+	PRINTFORML 【結果】沒有特別的收穫，但貨艙倒是整齊了不少。
+ELSEIF L_ROLL < 70
+	; 20％：隨機獲得 1 件道具（零件殘骸/濃縮咖啡/壓縮口糧/淨水膠囊/緊急維修套件）
+	L_ITEM_ROLL = RAND:5
+	SELECTCASE L_ITEM_ROLL
+		CASE 0
+			L_ITEM_ID = 6
+			L_ITEM_NAME = 零件殘骸
+		CASE 1
+			L_ITEM_ID = 0
+			L_ITEM_NAME = 濃縮咖啡
+		CASE 2
+			L_ITEM_ID = 1
+			L_ITEM_NAME = 壓縮口糧
+		CASE 3
+			L_ITEM_ID = 2
+			L_ITEM_NAME = 淨水膠囊
+		CASEELSE
+			L_ITEM_ID = 3
+			L_ITEM_NAME = 緊急維修套件
+	ENDSELECT
+	ITEM:L_ITEM_ID += 1
+	PRINTFORML 在舊箱子與固定架的夾縫裡，你幸運地翻出了一份保存完好的物資！
+	PRINTFORML 【獲得】道具「%L_ITEM_NAME%」×1（目前持有 {ITEM:L_ITEM_ID} 個）
+ELSEIF L_ROLL < 90
+	; 20％：獲得隨機資源（0=燃料、1=食物、2=飲用水，2～5 單位）
+	L_RES_KIND = RAND:3
+	L_AMT = 2 + RAND:4
+
+	SELECTCASE L_RES_KIND
+		CASE 0
+			L_ACTUAL = MIN(MAX(0, FLAG:104 - FLAG:100), L_AMT)
+			IF L_ACTUAL > 0
+				FLAG:100 += L_ACTUAL
+				FLAG:204 += L_ACTUAL
+				PRINTFORML 在角落的備用儲物箱裡，意外找到幾桶尚未啟封的備用燃料！
+				PRINTFORML 【獲得】燃料 +{L_ACTUAL}（目前 {FLAG:100}／{FLAG:104}）
+				IF TARGET > 0
+					TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(2, L_ACTUAL)
+					CATCH
+						CALLFORM KOJO_COMMON_RESOURCE_CHANGE(2, L_ACTUAL)
+					ENDCATCH
+				ENDIF
+			ELSE
+				PRINTFORML 你在角落翻出幾桶備用燃料，不過目前燃料槽已經裝滿，只能先暫時留在箱子裡。
+			ENDIF
+
+		CASE 1
+			L_ACTUAL = MIN(MAX(0, FLAG:105 - FLAG:101), L_AMT)
+			IF L_ACTUAL > 0
+				FLAG:101 += L_ACTUAL
+				FLAG:207 += L_ACTUAL
+				PRINTFORML 在密封貨櫃夾層中，發現了幾包保存完好的真空壓縮口糧！
+				PRINTFORML 【獲得】食物 +{L_ACTUAL}（目前 {FLAG:101}／{FLAG:105}）
+				IF TARGET > 0
+					TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(6, L_ACTUAL)
+					CATCH
+						CALLFORM KOJO_COMMON_RESOURCE_CHANGE(6, L_ACTUAL)
+					ENDCATCH
+				ENDIF
+			ELSE
+				PRINTFORML 你翻出了幾包沒過期的真空口糧，但冷藏櫃已經塞滿，只能先放回原位。
+			ENDIF
+
+		CASE 2
+			L_ACTUAL = MIN(MAX(0, FLAG:106 - FLAG:102), L_AMT)
+			IF L_ACTUAL > 0
+				FLAG:102 += L_ACTUAL
+				FLAG:208 += L_ACTUAL
+				PRINTFORML 在舊工具架後方，找到幾罐封口完好的應急飲用水！
+				PRINTFORML 【獲得】飲用水 +{L_ACTUAL}（目前 {FLAG:102}／{FLAG:106}）
+				IF TARGET > 0
+					TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(7, L_ACTUAL)
+					CATCH
+						CALLFORM KOJO_COMMON_RESOURCE_CHANGE(7, L_ACTUAL)
+					ENDCATCH
+				ENDIF
+			ELSE
+				PRINTFORML 你找到幾罐未拆封的應急飲用水，不過水箱已經滿載，暫時裝不下了。
+			ENDIF
+	ENDSELECT
+ELSE
+	; 10％：獲得隨機信用點（30～100）
+	L_GAIN = 30 + RAND:71
+	MONEY += L_GAIN
+	FLAG:201 += L_GAIN
+	PRINTFORML 在一個積滿灰塵的工具箱夾層裡，意外翻出了幾枚尚未註銷的小額信用點晶片與可變賣的零組件。
+	PRINTFORML 【獲得】信用點 +{L_GAIN}
+	IF TARGET > 0
+		TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(0, L_GAIN)
+		CATCH
+			CALLFORM KOJO_COMMON_RESOURCE_CHANGE(0, L_GAIN)
+		ENDCATCH
+	ENDIF
+ENDIF
+
+PRINTFORMW ── 整備作業完成 ──
+DRAWLINE
+RETURN 1

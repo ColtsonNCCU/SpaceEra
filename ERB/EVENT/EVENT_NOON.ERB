@@ -1,0 +1,376 @@
+﻿; 目標路徑：ERB/EVENT/EVENT_NOON.ERB
+; 編碼：UTF-8 (with BOM)
+; 說明：中午隨機航行事件（共 3 個：求救訊號、聯邦盤查、漂流殘骸）
+; 更新：階段五事件 1 選項 [0] 結果 B（海盜陷阱）改為呼叫 BATTLE_EVENT_PIRATE_TRAP 接戰
+
+; ===========================================================================
+; @EVENT_NOON_DISTRESS_SIGNAL
+; 事件 1：微弱的求救訊號
+; ===========================================================================
+@EVENT_NOON_DISTRESS_SIGNAL
+#DIM L_CHOICE
+#DIM L_RAND
+#DIM L_DELTA
+
+IF TARGET <= 0 && CHARANUM > 1
+	TARGET = 1
+ENDIF
+
+FLAG:206 = 1
+
+DRAWLINE
+PRINTFORML ── 航行途中・微弱的求救訊號 ──
+PRINTL
+PRINTFORML 運輸船沿著既定航道平穩推進，距離目的地還有一段漫長的深空旅程。
+PRINTFORML 就在此時，通訊模組突然閃爍起一陣雜亂的紅光，喇叭裡傳出斷斷續續的訊號音。
+PRINTFORML 感測器鎖定了一則來自偏離主航道方向的微弱民用求救訊號，內容因干擾嚴重而無法完全辨識。
+PRINTL
+PRINTFORML [0] 回應並前往救援（偏離航線，含隨機結果判定）
+PRINTFORML [1] 維持航線，僅向地球聯邦報告（穩健零風險，聲譽微升）
+PRINTFORML [2] 裝作沒收到，直接加速繞過（當日燃料消耗 -10％，副官好感度略降）
+INPUT
+L_CHOICE = RESULT
+
+SELECTCASE L_CHOICE
+	CASE 0
+		; 回應並前往救援：RAND 雙結果判定
+		L_RAND = RAND:2
+		IF L_RAND == 0
+			; 結果 A：成功救助受損船隻
+			FLAG:200 = 1
+			FLAG:111 += 3
+			FLAG:202 += 3
+			MONEY += 150
+			FLAG:201 += 150
+
+			PRINTL
+			PRINTFORML 你果斷調整推進矢量，朝著訊號來源駛去。
+			PRINTFORML 靠近後發現那是一艘推進器過熱失靈的民用小型貨船，船員正困在暗淡的備用照明下等待援助。
+			PRINTFORML 透過簡易牽引與應急零件協助後，對方順利恢復通訊並將你列為救命恩人，隨即轉帳了一筆謝禮。
+			PRINTFORML 【獲得】聲譽 +3 ／ 信用點 +150
+
+			IF TARGET > 0
+				TRYCCALLFORM KOJO_{NO:TARGET}_EVENT_REACT(1, 0)
+				CATCH
+					CALLFORM KOJO_COMMON_EVENT_REACT(1, 0)
+				ENDCATCH
+				TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(0, 150)
+				CATCH
+					CALLFORM KOJO_COMMON_RESOURCE_CHANGE(0, 150)
+				ENDCATCH
+			ENDIF
+		ELSE
+			; 結果 B：落入海盜陷阱，呼叫戰鬥系統進入與宇宙海盜小型戰艦之戰鬥
+			FLAG:200 = 2
+
+			PRINTL
+			PRINTFORML 你小心翼翼地偏離航道靠近座標點，卻發現雷達上原本靜止的目標突然亮起多組未註冊訊號！
+			PRINTFORML 那是一艘偽裝成民用遇險船的宇宙海盜小型戰艦，正迅速鎖定你的船體準備發動奇襲！
+
+			IF TARGET > 0
+				TRYCCALLFORM KOJO_{NO:TARGET}_EVENT_REACT(1, 0)
+				CATCH
+					CALLFORM KOJO_COMMON_EVENT_REACT(1, 0)
+				ENDCATCH
+			ENDIF
+
+			FLAG:2 = 1
+			PRINTFORMW ── 進入戰鬥 ──
+			DRAWLINE
+			CALL BATTLE_EVENT_PIRATE_TRAP
+			RETURN 1
+		ENDIF
+
+	CASE 1
+		; 維持航線，僅向地球聯邦報告
+		FLAG:200 = 3
+		FLAG:111 += 1
+		FLAG:202 += 1
+
+		PRINTL
+		PRINTFORML 你衡量了這艘舊船的現況後，決定不冒險偏離主航道。
+		PRINTFORML 你將求救訊號的頻率與座標完整記錄下來，並即時回報給地球聯邦的軌道巡邏網。
+		PRINTFORML 聯邦值勤單位確認接收並發回簡短的合規評價。
+		PRINTFORML 【獲得】聲譽 +1
+
+		IF TARGET > 0
+			TRYCCALLFORM KOJO_{NO:TARGET}_EVENT_REACT(1, 1)
+			CATCH
+				CALLFORM KOJO_COMMON_EVENT_REACT(1, 1)
+			ENDCATCH
+			TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(1, 1)
+			CATCH
+				CALLFORM KOJO_COMMON_RESOURCE_CHANGE(1, 1)
+			ENDCATCH
+		ENDIF
+
+	CASE 2
+		; 裝作沒收到，直接加速繞過：當日燃料消耗修正 -10％
+		FLAG:200 = 4
+		FLAG:108 -= 10
+		IF TARGET > 0
+			CFLAG:TARGET:0 -= 2
+			FLAG:203 -= 2
+		ENDIF
+
+		PRINTL
+		PRINTFORML 你看了一眼儀表板上的燃料與船體狀態，沒有多說什麼，直接關閉警示音並加速維持原航線。
+		PRINTFORML 雜亂的求救訊號很快在距離拉開後被深空雜訊徹底吞沒。
+		PRINTFORML 【變動】當日燃料消耗 -10％ ／ %CALLNAME:TARGET% 好感度 -2
+
+		IF TARGET > 0
+			TRYCCALLFORM KOJO_{NO:TARGET}_EVENT_REACT(1, 2)
+			CATCH
+				CALLFORM KOJO_COMMON_EVENT_REACT(1, 2)
+			ENDCATCH
+			TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(4, -2)
+			CATCH
+				CALLFORM KOJO_COMMON_RESOURCE_CHANGE(4, -2)
+			ENDCATCH
+		ENDIF
+
+	CASEELSE
+		PRINTFORMW 無效的輸入，請重新選擇。
+		RESTART
+ENDSELECT
+
+FLAG:2 = 1
+PRINTFORMW ── 事件結束 ──
+DRAWLINE
+RETURN 1
+
+; ===========================================================================
+; @EVENT_NOON_FED_INSPECTION
+; 事件 2：聯邦巡邏艦的例行盤查
+; ===========================================================================
+@EVENT_NOON_FED_INSPECTION
+#DIM L_CHOICE
+#DIM L_DELTA
+
+IF TARGET <= 0 && CHARANUM > 1
+	TARGET = 1
+ENDIF
+
+FLAG:206 = 2
+
+DRAWLINE
+PRINTFORML ── 航行途中・聯邦巡邏艦的例行盤查 ──
+PRINTL
+PRINTFORML 雷達警報輕鳴一聲，前方主航道上出現了一艘灰藍色塗裝的地球聯邦政府戰艦。
+PRINTFORML 對方透過公頻傳來公式化的通訊：「未知小型運輸船，請減速並開啟貨艙接受例行掃描。」
+PRINTL
+PRINTFORML [0] 配合受檢（體力略降、聲譽微升）
+PRINTFORML [1] 遞交「茶水費」快速通關（信用點略降，無其他效果）
+PRINTFORML [2] 強行質疑管轄程序（低機率嚇退聲譽小升／高機率被罰款）
+INPUT
+L_CHOICE = RESULT
+
+SELECTCASE L_CHOICE
+	CASE 0
+		; 配合受檢：體力 -10、聲譽 +2
+		BASE:MASTER:0 = MAX(0, BASE:MASTER:0 - 10)
+		FLAG:111 += 2
+		FLAG:202 += 2
+
+		PRINTL
+		PRINTFORML 你依規定減速停船，逐一核對運輸執照與貨單，配合聯邦人員完成了繁瑣的例行檢查。
+		PRINTFORML 折騰了將近兩個小時後，巡邏艦總算亮起綠燈放行，並為你的守法配合留下一筆良好紀錄。
+		PRINTFORML 【變動】體力 -10 ／ 聲譽 +2
+
+		IF TARGET > 0
+			TRYCCALLFORM KOJO_{NO:TARGET}_EVENT_REACT(2, 0)
+			CATCH
+				CALLFORM KOJO_COMMON_EVENT_REACT(2, 0)
+			ENDCATCH
+			TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(1, 2)
+			CATCH
+				CALLFORM KOJO_COMMON_RESOURCE_CHANGE(1, 2)
+			ENDCATCH
+		ENDIF
+
+	CASE 1
+		; 遞交「茶水費」快速通關：信用點 -80
+		L_DELTA = -80
+		IF MONEY + L_DELTA < 0
+			L_DELTA = -MONEY
+		ENDIF
+		MONEY += L_DELTA
+		FLAG:201 += L_DELTA
+
+		PRINTL
+		PRINTFORML 你在回傳貨單時，順手夾帶了一筆額外的「加急通關手續費」。
+		PRINTFORML 螢幕那頭短暫沉默了兩秒，隨即傳回「掃描無異常，祝航行平安」的簡訊，巡邏艦俐落地讓開了航道。
+		PRINTFORML 【支出】信用點 {L_DELTA}
+
+		IF TARGET > 0
+			TRYCCALLFORM KOJO_{NO:TARGET}_EVENT_REACT(2, 1)
+			CATCH
+				CALLFORM KOJO_COMMON_EVENT_REACT(2, 1)
+			ENDCATCH
+			TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(0, L_DELTA)
+			CATCH
+				CALLFORM KOJO_COMMON_RESOURCE_CHANGE(0, L_DELTA)
+			ENDCATCH
+		ENDIF
+
+	CASE 2
+		; 強行質疑管轄程序：25% 成功嚇退 / 75% 被扣留罰款
+		IF RAND:4 == 0
+			FLAG:111 += 3
+			FLAG:202 += 3
+
+			PRINTL
+			PRINTFORML 你調出太陽系內圈商業航行條例，冷靜且強硬地逐條質疑對方的攔檢程序與轄區權限。
+			PRINTFORML 值勤軍官似乎被你氣勢十足的法條背誦鎮住，確認沒有可挑剔的漏洞後，尷尬地撤回了掃描要求並放行。
+			PRINTFORML 這場漂亮的交涉很快在附近的商船通訊頻道裡傳開。
+			PRINTFORML 【獲得】聲譽 +3
+
+			IF TARGET > 0
+				TRYCCALLFORM KOJO_{NO:TARGET}_EVENT_REACT(2, 2)
+				CATCH
+					CALLFORM KOJO_COMMON_EVENT_REACT(2, 2)
+				ENDCATCH
+				TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(1, 3)
+				CATCH
+					CALLFORM KOJO_COMMON_RESOURCE_CHANGE(1, 3)
+				ENDCATCH
+			ENDIF
+		ELSE
+			L_DELTA = -150
+			IF MONEY + L_DELTA < 0
+				L_DELTA = -MONEY
+			ENDIF
+			MONEY += L_DELTA
+			FLAG:201 += L_DELTA
+
+			PRINTL
+			PRINTFORML 你試圖援引航行條例與對方爭論，卻反倒惹惱了執勤的聯邦軍官。
+			PRINTFORML 巡邏艦隨即以「疑似抗拒例行檢查」為由將你的船扣留在航道旁反覆盤查，最後還開出一張行政罰單。
+			PRINTFORML 【損失】信用點 {L_DELTA}
+
+			IF TARGET > 0
+				TRYCCALLFORM KOJO_{NO:TARGET}_EVENT_REACT(2, 2)
+				CATCH
+					CALLFORM KOJO_COMMON_EVENT_REACT(2, 2)
+				ENDCATCH
+				TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(0, L_DELTA)
+				CATCH
+					CALLFORM KOJO_COMMON_RESOURCE_CHANGE(0, L_DELTA)
+				ENDCATCH
+			ENDIF
+		ENDIF
+
+	CASEELSE
+		PRINTFORMW 無效的輸入，請重新選擇。
+		RESTART
+ENDSELECT
+
+FLAG:2 = 1
+PRINTFORMW ── 事件結束 ──
+DRAWLINE
+RETURN 1
+
+; ===========================================================================
+; @EVENT_NOON_DRIFTING_CARGO
+; 事件 3：漂流的無人貨櫃／衛星殘骸
+; ===========================================================================
+@EVENT_NOON_DRIFTING_CARGO
+#DIM L_CHOICE
+#DIM L_SALVAGE
+
+IF TARGET <= 0 && CHARANUM > 1
+	TARGET = 1
+ENDIF
+
+FLAG:206 = 3
+
+DRAWLINE
+PRINTFORML ── 航行途中・漂流的無人貨櫃／衛星殘骸 ──
+PRINTL
+PRINTFORML 感測器在前方軌道邊緣捕捉到一組緩慢翻滾的金屬反光。
+PRINTFORML 放大影像後確認是一只失去定位信標的無人貨櫃與半截舊式衛星殘骸，似乎還保有部分未損毀的零件。
+PRINTL
+PRINTFORML [0] 小心打撈回收（體力略降、當日燃料消耗 +10％，有機會獲得零件殘骸）
+PRINTFORML [1] 標記座標回報站點（零風險，聲譽微升）
+PRINTFORML [2] 不予理會直接通過（當日燃料消耗 -10％）
+INPUT
+L_CHOICE = RESULT
+
+SELECTCASE L_CHOICE
+	CASE 0
+		; 小心打撈回收：體力 -15、當日燃料消耗修正 +10％
+		; 60％ 獲得 1～3 個「零件殘骸」(ITEM:6)、40％ 沒有收穫
+		BASE:MASTER:0 = MAX(0, BASE:MASTER:0 - 15)
+		FLAG:108 += 10
+
+		PRINTL
+		PRINTFORML 你小心調整姿態並啟動老舊的機械臂，花了不少精力才把漂流貨櫃拉近檢視。
+		IF RAND:100 < 60
+			L_SALVAGE = 1 + RAND:3
+			ITEM:6 += L_SALVAGE
+			PRINTFORML 拆解後確認裡頭還有數組完整的合金支架與舊晶片，足以在站點商店變賣！
+			PRINTFORML 【變動】體力 -15 ／ 當日燃料消耗 +10％
+			PRINTFORML 【獲得】零件殘骸 ×{L_SALVAGE}（目前持有 {ITEM:6} 個）
+		ELSE
+			PRINTFORML 可惜外殼內部早已被微隕石擊穿並徹底氧化，沒有留下任何有價值的零件。
+			PRINTFORML 【變動】體力 -15 ／ 當日燃料消耗 +10％
+			PRINTFORML 【結果】沒有收穫
+		ENDIF
+
+		IF TARGET > 0
+			TRYCCALLFORM KOJO_{NO:TARGET}_EVENT_REACT(3, 0)
+			CATCH
+				CALLFORM KOJO_COMMON_EVENT_REACT(3, 0)
+			ENDCATCH
+		ENDIF
+
+	CASE 1
+		; 標記座標回報站點：聲譽 +2
+		FLAG:111 += 2
+		FLAG:202 += 2
+
+		PRINTL
+		PRINTFORML 你沒有冒險靠近可能發生碰撞的殘骸，而是精準記錄下它的軌道傾角與預估漂移路徑，回傳給鄰近太空站。
+		PRINTFORML 站點管制中心感謝你的航安通報，並為你的帳戶記錄了貢獻分數。
+		PRINTFORML 【獲得】聲譽 +2
+
+		IF TARGET > 0
+			TRYCCALLFORM KOJO_{NO:TARGET}_EVENT_REACT(3, 1)
+			CATCH
+				CALLFORM KOJO_COMMON_EVENT_REACT(3, 1)
+			ENDCATCH
+			TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(1, 2)
+			CATCH
+				CALLFORM KOJO_COMMON_RESOURCE_CHANGE(1, 2)
+			ENDCATCH
+		ENDIF
+
+	CASE 2
+		; 不予理會直接通過：當日燃料消耗修正 -10％
+		FLAG:108 -= 10
+
+		PRINTL
+		PRINTFORML 為了避免無謂的姿態修正耗油，你決定保持節能航速，直接從殘骸數公里外平穩掠過。
+		PRINTFORML 推進劑的消耗曲線依然維持在理想區間。
+		PRINTFORML 【變動】當日燃料消耗 -10％
+
+		IF TARGET > 0
+			TRYCCALLFORM KOJO_{NO:TARGET}_EVENT_REACT(3, 2)
+			CATCH
+				CALLFORM KOJO_COMMON_EVENT_REACT(3, 2)
+			ENDCATCH
+			TRYCCALLFORM KOJO_{NO:TARGET}_RESOURCE_CHANGE(2, 10)
+			CATCH
+				CALLFORM KOJO_COMMON_RESOURCE_CHANGE(2, 10)
+			ENDCATCH
+		ENDIF
+
+	CASEELSE
+		PRINTFORMW 無效的輸入，請重新選擇。
+		RESTART
+ENDSELECT
+
+FLAG:2 = 1
+PRINTFORMW ── 事件結束 ──
+DRAWLINE
+RETURN 1

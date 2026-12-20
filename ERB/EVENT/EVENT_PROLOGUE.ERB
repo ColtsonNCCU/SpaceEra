@@ -1,0 +1,31 @@
+﻿; 目標路徑：ERB/EVENT/EVENT_PROLOGUE.ERB
+; 編碼：UTF-8 (with BOM)
+; 說明：序章首次登船劇情敘述（完成後接續系統自訂選單）
+
+@EVENT_PROLOGUE
+DRAWLINE
+PRINTFORML ── 太陽系・地球軌道「加利略太空站」停機坪 ──
+PRINTL
+PRINTFORML 剛考取宇宙航行執照的你，手裡握著一張在跳蚤市場低價成交的艦艇轉讓證明。
+PRINTFORML 透過氣閘門望進去，停泊在眼前的小型運輸船顯然已經歷過不少風霜——
+PRINTFORML 外殼漆面斑駁，管線偶爾發出輕微的嘶嘶聲，確實配得上「便宜到令人懷疑」的價格。
+PRINTL
+PRINTFORML 你沿著略顯狹窄的通道走進艦橋，按下主控台上的啟動開關。
+PRINTFORML 隨著幾盞琥珀色指示燈逐一亮起，老舊的循環風扇嗡嗡轉動起來，
+PRINTFORML 螢幕中央跳出了一行冰藍色的提示字樣，緊接著，一道清晰的合成嗓音在艦橋內響起——
+PRINTL
+
+; 優先呼叫角色專屬口上，若無則降級泛用口上
+IF CHARANUM > 1
+	TARGET = 1
+	TRYCCALLFORM KOJO_{NO:TARGET}_BRIDGE_TALK(0, 0)
+	CATCH
+		CALLFORM KOJO_COMMON_BRIDGE_TALK(0, 0)
+	ENDCATCH
+ENDIF
+
+PRINTL
+PRINTFORML 就這樣，你的太陽系航行生涯，從這艘老舊運輸船與這位「買一送一」的副官開始了。
+PRINTFORMW （接下來將進行艦長與內建 AI 的基礎設定。）
+DRAWLINE
+RETURN 1

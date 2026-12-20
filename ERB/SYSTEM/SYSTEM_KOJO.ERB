@@ -1,0 +1,64 @@
+﻿; ==========================================
+; ERB/SYSTEM/SYSTEM_KOJO.ERB
+; 統一口上呼叫介面（TRYCCALLFORM + 泛用口上降級 + 占位後備）
+; ==========================================
+
+; ------------------------------------------
+; 呼叫口上鉤子
+; EVENT_NAME : 事件名稱（如 "BRIDGE_TALK", "RESOURCE_CHANGE", "EVENT_REACT"）
+; ARG_1, ARG_2 : 傳遞給口上的整數參數
+; ------------------------------------------
+@KOJO_CALL(EVENT_NAME, ARG_1 = 0, ARG_2 = 0)
+#DIMS EVENT_NAME
+#DIM ARG_1
+#DIM ARG_2
+#DIM CHARA_COLOR
+
+IF TARGET < 0 || TARGET >= CHARANUM
+	RETURN 0
+ENDIF
+
+; 取得角色專屬色碼並套用
+CHARA_COLOR = CFLAG:TARGET:50
+IF CHARA_COLOR <= 0
+	CHARA_COLOR = COLOR_NAVI_DEFAULT
+ENDIF
+
+SETCOLOR CHARA_COLOR
+TRYCCALLFORM KOJO_{NO:TARGET}_%EVENT_NAME%(ARG_1, ARG_2)
+CATCH
+	TRYCCALLFORM KOJO_COMMON_%EVENT_NAME%(ARG_1, ARG_2)
+	CATCH
+		CALL SYSTEM_KOJO_PLACEHOLDER(EVENT_NAME, ARG_1, ARG_2)
+	ENDCATCH
+ENDCATCH
+RESETCOLOR
+RETURN 0
+
+; ------------------------------------------
+; 佔位預設口上（待 Gemini 完成 KOJO 檔案後自動被專屬／泛用口上取代）
+; ------------------------------------------
+@SYSTEM_KOJO_PLACEHOLDER(EVENT_NAME, ARG_1, ARG_2)
+#DIMS EVENT_NAME
+#DIM ARG_1
+#DIM ARG_2
+
+SELECTCASE EVENT_NAME
+	CASE "BRIDGE_TALK"
+		PRINTFORML %CALLNAME:TARGET%：「（占位口上：%GET_TIME_NAME(ARG_1)%的艦橋日常對話，待整合專屬口上。）」
+	CASE "RESOURCE_CHANGE"
+		PRINTFORML %CALLNAME:TARGET%：「（占位口上：偵測到資源類型 {ARG_1} 變動 {ARG_2}，系統紀錄已更新。）」
+	CASE "EVENT_REACT"
+		PRINTFORML %CALLNAME:TARGET%：「（占位口上：已收到事件 {ARG_1} 選項 {ARG_2} 的指令，持續監控航線。）」
+	CASE "VOYAGE_COMMENT"
+		IF FLAG:100 * 100 / MAX(1, FLAG:104) <= 25
+			PRINTFORML %CALLNAME:TARGET%：「（占位評語：燃料存量偏低，請留意航線消耗。）」
+		ELSEIF FLAG:101 * 100 / MAX(1, FLAG:105) <= 25 || FLAG:102 * 100 / MAX(1, FLAG:106) <= 25
+			PRINTFORML %CALLNAME:TARGET%：「（占位評語：維生補給餘量不足，建議進港後立即補充。）」
+		ELSE
+			PRINTFORML %CALLNAME:TARGET%：「（占位評語：航線巡航中，各系統運作正常。）」
+		ENDIF
+	CASEELSE
+		PRINTFORML %CALLNAME:TARGET%：「（占位口上：%EVENT_NAME%）」
+ENDSELECT
+RETURN 0

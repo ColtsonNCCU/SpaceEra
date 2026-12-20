@@ -1,0 +1,278 @@
+﻿; ==========================================
+; ERB/SYSTEM/SYSTEM_EVENTS_PLACEHOLDER.ERB
+; 整備活動與 3 個航行隨機事件之呼叫橋接與佔位實作
+; （優先呼叫 Gemini 撰寫於 ERB/EVENT/ 之同名函式，無則由佔位函式接手）
+; ==========================================
+
+; ------------------------------------------
+; 整備活動 1：臨時修補
+; ------------------------------------------
+@SYSTEM_TRIGGER_PREP_REPAIR
+TRYCCALLFORM EVENT_PREP_REPAIR
+CATCH
+	CALL SYSTEM_PREP_REPAIR_PLACEHOLDER
+ENDCATCH
+RETURN 0
+
+@SYSTEM_PREP_REPAIR_PLACEHOLDER
+#DIM GAIN_HULL
+BASE:MASTER:0 -= 15
+IF FLAG:103 >= FLAG:109
+	PRINTFORMW 你巡檢了船體管線與裝甲接縫，目前船體耐久已處於最佳狀態（{FLAG:103}/{FLAG:109}）。
+	RETURN 0
+ENDIF
+GAIN_HULL = MIN(5, FLAG:109 - FLAG:103)
+FLAG:103 += GAIN_HULL
+FLAG:205 += GAIN_HULL
+PRINTFORML 你拿出焊槍與備用密封膠，針對老舊艙壁進行了臨時補強。
+PRINTFORMW 體力 -15，船體耐久 +{GAIN_HULL}（目前：{FLAG:103}/{FLAG:109}）。
+CALL KOJO_CALL("RESOURCE_CHANGE", RES_HULL, GAIN_HULL)
+RETURN 0
+
+; ------------------------------------------
+; 整備活動 2：整理貨艙
+; ------------------------------------------
+@SYSTEM_TRIGGER_PREP_CARGO
+TRYCCALLFORM EVENT_PREP_CARGO
+CATCH
+	CALL SYSTEM_PREP_CARGO_PLACEHOLDER
+ENDCATCH
+RETURN 0
+
+@SYSTEM_PREP_CARGO_PLACEHOLDER
+#DIM ROLL_OUTCOME
+#DIM RES_KIND
+#DIM GAIN_AMT
+#DIM GAIN_CR
+#DIM ACTUAL_GAIN
+#DIM ITEM_POOL
+#DIM DROP_ITEM_ID
+
+BASE:MASTER:0 -= 15
+ROLL_OUTCOME = RAND:100
+
+IF ROLL_OUTCOME < 50
+	; 50%：沒有收穫
+	PRINTFORML 你將貨艙內的貨物重新綁固並清掃地面，雖然沒有翻出額外物資，但艙內顯得整齊多了。
+	PRINTFORMW 體力 -15（沒有額外收穫）。
+ELSEIF ROLL_OUTCOME < 70
+	; 20%：隨機獲得 1 件道具（零件殘骸／濃縮咖啡／壓縮口糧／淨水膠囊／緊急維修套件 擇一）
+	ITEM_POOL = RAND:5
+	SELECTCASE ITEM_POOL
+		CASE 0
+			DROP_ITEM_ID = ITEM_SCRAP_PART
+		CASE 1
+			DROP_ITEM_ID = ITEM_ESPRESSO
+		CASE 2
+			DROP_ITEM_ID = ITEM_RATION
+		CASE 3
+			DROP_ITEM_ID = ITEM_WATER_CAP
+		CASEELSE
+			DROP_ITEM_ID = ITEM_REPAIR_KIT
+	ENDSELECT
+	ITEM:DROP_ITEM_ID += 1
+	PRINTFORML 你在貨艙角落的舊儲物櫃裡翻出了一件可用物資！
+	PRINTFORMW 體力 -15，獲得道具「%ITEMNAME:DROP_ITEM_ID%」x1（目前持有：{ITEM:DROP_ITEM_ID}）。
+ELSEIF ROLL_OUTCOME < 90
+	; 20%：獲得隨機資源（燃料／食物／飲用水三選一，2～5 單位，不可超過上限）
+	RES_KIND = RAND:3
+	GAIN_AMT = 2 + RAND:4
+	SELECTCASE RES_KIND
+		CASE 0
+			ACTUAL_GAIN = MIN(GAIN_AMT, MAX(0, FLAG:104 - FLAG:100))
+			FLAG:100 += ACTUAL_GAIN
+			FLAG:204 += ACTUAL_GAIN
+			PRINTFORML 你在貨艙深處整理出幾罐密封良好的備用推進劑！
+			PRINTFORMW 體力 -15，燃料 +{ACTUAL_GAIN}（目前：{FLAG:100}/{FLAG:104}）。
+			CALL KOJO_CALL("RESOURCE_CHANGE", RES_FUEL, ACTUAL_GAIN)
+		CASE 1
+			ACTUAL_GAIN = MIN(GAIN_AMT, MAX(0, FLAG:105 - FLAG:101))
+			FLAG:101 += ACTUAL_GAIN
+			FLAG:207 += ACTUAL_GAIN
+			PRINTFORML 你在貨艙角落清點出尚未開封的應急壓縮口糧！
+			PRINTFORMW 體力 -15，食物 +{ACTUAL_GAIN}（目前：{FLAG:101}/{FLAG:105}）。
+			CALL KOJO_CALL("RESOURCE_CHANGE", RES_FOOD, ACTUAL_GAIN)
+		CASEELSE
+			ACTUAL_GAIN = MIN(GAIN_AMT, MAX(0, FLAG:106 - FLAG:102))
+			FLAG:102 += ACTUAL_GAIN
+			FLAG:208 += ACTUAL_GAIN
+			PRINTFORML 你檢查儲物箱時發現幾瓶保存完好的純淨飲用水！
+			PRINTFORMW 體力 -15，飲用水 +{ACTUAL_GAIN}（目前：{FLAG:102}/{FLAG:106}）。
+			CALL KOJO_CALL("RESOURCE_CHANGE", RES_WATER, ACTUAL_GAIN)
+	ENDSELECT
+ELSE
+	; 10%：隨機獲得信用點
+	GAIN_CR = 20 + RAND:41
+	MONEY += GAIN_CR
+	FLAG:201 += GAIN_CR
+	PRINTFORML 你重新固定了貨艙內的貨物並清點角落的雜物，意外翻出幾枚未登記的舊式零件晶片轉賣給自動回收機。
+	PRINTFORMW 體力 -15，獲得信用點 +{GAIN_CR} Cr（目前：{MONEY} Cr）。
+	CALL KOJO_CALL("RESOURCE_CHANGE", RES_MONEY, GAIN_CR)
+ENDIF
+RETURN 0
+
+; ------------------------------------------
+; 航行事件 1：微弱的求救訊號
+; ------------------------------------------
+@SYSTEM_TRIGGER_NOON_SIGNAL
+TRYCCALLFORM EVENT_NOON_DISTRESS_SIGNAL
+CATCH
+	CALL SYSTEM_NOON_SIGNAL_PLACEHOLDER
+ENDCATCH
+RETURN 0
+
+@SYSTEM_NOON_SIGNAL_PLACEHOLDER
+#DIM CHOICE
+#DIM ROLL_RES
+DRAWLINE
+PRINTFORML 【航行事件 1｜微弱的求救訊號】
+PRINTFORML 航行途中，感測器收到一則來自偏離航道方向的微弱民用求救訊號。
+PRINTFORML [0] 回應並前往救援（有風險，可能獲利或遇襲）
+PRINTFORML [1] 維持航線，僅向地球聯邦報告（零風險，聲譽微幅上升）
+PRINTFORML [2] 裝作沒收到，直接加速繞過（節省燃料，%CALLNAME:TARGET% 好感度略降）
+INPUT
+CHOICE = RESULT
+SELECTCASE CHOICE
+	CASE 0
+		CALL KOJO_CALL("EVENT_REACT", 1, 0)
+		ROLL_RES = RAND:2
+		IF ROLL_RES == 0
+			FLAG:200 = SIGNAL_RESCUE
+			FLAG:111 += 3
+			MONEY += 150
+			FLAG:202 += 3
+			FLAG:201 += 150
+			PRINTFORMW 【救援成功】你協助修復了受損的民用船隻，獲得船主感謝！聲譽 +3、信用點 +150 Cr。
+			CALL KOJO_CALL("RESOURCE_CHANGE", RES_REP, 3)
+		ELSE
+			FLAG:200 = SIGNAL_TRAP
+			PRINTFORMW 【海盜陷阱】這是一場偽裝成求救訊號的伏擊！一艘宇宙海盜・小型戰艦從隕石群後方撲了上來！
+			CALL BATTLE_EVENT_PIRATE_TRAP
+		ENDIF
+	CASE 1
+		CALL KOJO_CALL("EVENT_REACT", 1, 1)
+		FLAG:200 = SIGNAL_REPORT
+		FLAG:111 += 1
+		FLAG:202 += 1
+		PRINTFORMW 你記錄了求救訊號的座標並向地球聯邦巡邏隊回報。聲譽 +1。
+		CALL KOJO_CALL("RESOURCE_CHANGE", RES_REP, 1)
+	CASE 2
+		CALL KOJO_CALL("EVENT_REACT", 1, 2)
+		FLAG:200 = SIGNAL_BYPASS
+		FLAG:108 -= 10
+		CFLAG:TARGET:0 -= 2
+		FLAG:203 -= 2
+		PRINTFORMW 你關閉通訊頻道並加速繞過該空域。當日燃料消耗 -10％，但 %CALLNAME:TARGET% 好感度 -2。
+		CALL KOJO_CALL("RESOURCE_CHANGE", RES_FAVOR, -2)
+	CASEELSE
+		PRINTFORMW 無效的輸入，請重新選擇。
+		RESTART
+ENDSELECT
+RETURN 0
+
+; ------------------------------------------
+; 航行事件 2：聯邦巡邏艦的例行盤查
+; ------------------------------------------
+@SYSTEM_TRIGGER_NOON_INSPECTION
+TRYCCALLFORM EVENT_NOON_FED_INSPECTION
+CATCH
+	CALL SYSTEM_NOON_INSPECTION_PLACEHOLDER
+ENDCATCH
+RETURN 0
+
+@SYSTEM_NOON_INSPECTION_PLACEHOLDER
+#DIM CHOICE
+#DIM ROLL_RES
+DRAWLINE
+PRINTFORML 【航行事件 2｜聯邦巡邏艦的例行盤查】
+PRINTFORML 航道前方出現一艘地球聯邦政府戰艦，透過廣播要求你的運輸船減速並配合掃描貨艙。
+PRINTFORML [0] 配合受檢（體力略降，聲譽微升）
+PRINTFORML [1] 遞交「茶水費」快速通關（信用點略降）
+PRINTFORML [2] 強行質疑管轄程序（低機率嚇退對方提升聲譽／高機率被罰款）
+INPUT
+CHOICE = RESULT
+SELECTCASE CHOICE
+	CASE 0
+		CALL KOJO_CALL("EVENT_REACT", 2, 0)
+		BASE:MASTER:0 = MAX(0, BASE:MASTER:0 - 10)
+		FLAG:111 += 2
+		FLAG:202 += 2
+		PRINTFORMW 你依規定開啟貨艙並協助核對艙單，耗費了些許精神但獲得合規紀錄。體力 -10、聲譽 +2。
+		CALL KOJO_CALL("RESOURCE_CHANGE", RES_REP, 2)
+	CASE 1
+		CALL KOJO_CALL("EVENT_REACT", 2, 1)
+		MONEY = MAX(0, MONEY - 80)
+		FLAG:201 -= 80
+		PRINTFORMW 你私下轉出一筆「手續費」，巡邏艦隨即揮手放行，省去了繁瑣程序。信用點 -80 Cr。
+		CALL KOJO_CALL("RESOURCE_CHANGE", RES_MONEY, -80)
+	CASE 2
+		CALL KOJO_CALL("EVENT_REACT", 2, 2)
+		ROLL_RES = RAND:10
+		IF ROLL_RES < 2
+			FLAG:111 += 3
+			FLAG:202 += 3
+			PRINTFORMW 你條理分明地引用內太陽系民船條例提出抗議，對方理虧之下撤回了盤查要求！聲譽 +3。
+			CALL KOJO_CALL("RESOURCE_CHANGE", RES_REP, 3)
+		ELSE
+			MONEY = MAX(0, MONEY - 150)
+			FLAG:201 -= 150
+			PRINTFORMW 對方對你的強硬態度相當不滿，以「妨礙公務」開出一張行政罰單。信用點 -150 Cr。
+			CALL KOJO_CALL("RESOURCE_CHANGE", RES_MONEY, -150)
+		ENDIF
+	CASEELSE
+		PRINTFORMW 無效的輸入，請重新選擇。
+		RESTART
+ENDSELECT
+RETURN 0
+
+; ------------------------------------------
+; 航行事件 3：漂流的無人貨櫃／衛星殘骸
+; ------------------------------------------
+@SYSTEM_TRIGGER_NOON_DRIFT
+TRYCCALLFORM EVENT_NOON_DRIFTING_CARGO
+CATCH
+	CALL SYSTEM_NOON_DRIFT_PLACEHOLDER
+ENDCATCH
+RETURN 0
+
+@SYSTEM_NOON_DRIFT_PLACEHOLDER
+#DIM CHOICE
+#DIM ROLL_RES
+#DIM GAIN_QTY
+DRAWLINE
+PRINTFORML 【航行事件 3｜漂流的無人貨櫃／衛星殘骸】
+PRINTFORML 感測器偵測到航道旁有一具失去訊號的無人貨櫃與衛星殘骸正緩慢自轉漂流。
+PRINTFORML [0] 小心打撈回收（體力略降、當日燃料消耗 +10％，機率獲得零件殘骸）
+PRINTFORML [1] 標記座標回報站點（零風險，聲譽微升）
+PRINTFORML [2] 不予理會直接通過（維持節能航速，當日燃料消耗 -10％）
+INPUT
+CHOICE = RESULT
+SELECTCASE CHOICE
+	CASE 0
+		CALL KOJO_CALL("EVENT_REACT", 3, 0)
+		BASE:MASTER:0 = MAX(0, BASE:MASTER:0 - 10)
+		FLAG:108 += 10
+		ROLL_RES = RAND:100
+		IF ROLL_RES < 60
+			GAIN_QTY = 1 + RAND:3
+			ITEM:ITEM_SCRAP_PART += GAIN_QTY
+			PRINTFORMW 你小心操縱機械臂回收了可用的結構件！體力 -10、當日燃料消耗 +10％，獲得「%ITEMNAME:ITEM_SCRAP_PART%」x{GAIN_QTY}。
+		ELSE
+			PRINTFORMW 你靠近殘骸進行打撈，但內部早已徹底鏽蝕空無一物……體力 -10、當日燃料消耗 +10％（沒有收穫）。
+		ENDIF
+	CASE 1
+		CALL KOJO_CALL("EVENT_REACT", 3, 1)
+		FLAG:111 += 2
+		FLAG:202 += 2
+		PRINTFORMW 你將漂流物軌道座標上傳至鄰近港口航道資料庫，避免其他船隻發生碰撞。聲譽 +2。
+		CALL KOJO_CALL("RESOURCE_CHANGE", RES_REP, 2)
+	CASE 2
+		CALL KOJO_CALL("EVENT_REACT", 3, 2)
+		FLAG:108 -= 10
+		PRINTFORMW 你維持既有巡航姿態與節能推力直接通過該空域。當日燃料消耗 -10％。
+		CALL KOJO_CALL("RESOURCE_CHANGE", RES_FUEL, 0)
+	CASEELSE
+		PRINTFORMW 無效的輸入，請重新選擇。
+		RESTART
+ENDSELECT
+RETURN 0

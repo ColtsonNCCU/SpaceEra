@@ -1,0 +1,340 @@
+﻿; ==========================================
+; ERB/SYSTEM/SYSTEM_MAIN.ERB
+; 標題畫面、開局初始化、主迴圈與共用輔助函式
+; ==========================================
+
+@SYSTEM_TITLE
+DRAWLINE
+SETCOLOR 0x66CCFF
+PRINTL    .            *                                    _..----._        +
+PRINTL                        _____                 _..--''          '.
+PRINTL                       |  ___'-.      _..--''               _..-'|
+PRINTL                       | |      |..--''               _..--'     |
+PRINTL      *                | |______|_.-'           _..--'           |
+PRINTL    .                  | |      |         _..--'             _..-'    *
+PRINTL                 _..--'|_|______|   _..--'              _..-'
+PRINTL           _..--'          '---..--'               _..-'
+PRINTL   _..--'                _..-'                _..-'           +
+PRINTL  |---------------------|                _..-'
+PRINTL  |  (o)        (o)     |           _..-'
+PRINTL  |     (o)  (o)        |      _..-'                          .
+PRINTL  |  (o)        (o)     | _..-'
+PRINTL   '--..________________|'
+PRINTL         .            *                                 *
+PRINTL
+PRINTL 　　　　　　　　　　　　　　　　S P A C E   E R A
+RESETCOLOR
+PRINTL 　　　　　　　　　　　太陽系未來科幻宇宙船營運文字遊戲
+PRINTFORML 　　　　　　　　　　　　　　　　版本：0.5.0-Phase5
+DRAWLINE
+PRINTFORML [0] 開始新遊戲
+PRINTFORML [1] 讀取存檔
+PRINTFORML [99] 離開遊戲
+INPUT
+SELECTCASE RESULT
+	CASE 0
+		RESETDATA
+		BEGIN FIRST
+	CASE 1
+		LOADGAME
+		RESTART
+	CASE 99
+		QUIT
+	CASEELSE
+		PRINTFORMW 無效的輸入，請重新選擇。
+		RESTART
+ENDSELECT
+
+@EVENTFIRST
+; 初始化全域核心變數
+DAY = 1
+TIME = TIME_MORNING
+MONEY = INIT_MONEY
+
+; 初始化船艦、停靠與委託狀態機
+FLAG:0 = 0
+FLAG:1 = LOC_GALILEO
+FLAG:2 = 0
+FLAG:3 = 0
+FLAG:10 = SHIP_STATE_DOCKED
+FLAG:11 = STATION_GALILEO
+FLAG:12 = STATION_GALILEO
+FLAG:13 = 0
+FLAG:14 = 0
+FLAG:15 = 0
+FLAG:16 = 0
+
+FLAG:100 = INIT_FUEL
+FLAG:101 = INIT_FOOD
+FLAG:102 = INIT_WATER
+FLAG:103 = INIT_HULL
+FLAG:104 = INIT_MAX_FUEL
+FLAG:105 = INIT_MAX_FOOD
+FLAG:106 = INIT_MAX_WATER
+FLAG:107 = INIT_DAILY_FUEL
+FLAG:108 = 0
+FLAG:109 = INIT_HULL
+FLAG:110 = INIT_CREW_LIMIT
+FLAG:111 = 0
+FLAG:112 = INIT_SPEED
+FLAG:113 = INIT_CRIT_RATE
+FLAG:114 = 0
+FLAG:115 = 0
+FLAG:116 = 0
+FLAG:117 = 0
+FLAG:118 = 0
+FLAG:120 = 0
+FLAG:121 = 0
+FLAG:122 = 0
+FLAG:123 = 0
+FLAG:124 = 0
+FLAG:125 = 0
+FLAG:126 = 0
+FLAG:127 = 0
+FLAG:128 = 0
+FLAG:130 = 0
+FLAG:131 = 0
+FLAG:132 = 0
+FLAG:133 = 0
+FLAG:134 = 0
+FLAG:135 = 0
+FLAG:136 = 0
+FLAG:137 = 0
+FLAG:138 = 0
+FLAG:139 = 0
+FLAG:140 = 0
+FLAG:141 = 0
+
+FLAG:200 = SIGNAL_NONE
+FLAG:201 = 0
+FLAG:202 = 0
+FLAG:203 = 0
+FLAG:204 = 0
+FLAG:205 = 0
+FLAG:206 = 0
+FLAG:207 = 0
+FLAG:208 = 0
+FLAG:209 = 0
+FLAG:210 = 0
+FLAG:211 = 0
+
+; 建立主角 (Chara000)
+IF EXISTCSV(0)
+	ADDCHARA 0
+ELSE
+	ADDVOIDCHARA
+	NO:0 = 0
+	NAME:0 = 艦長
+	CALLNAME:0 = 艦長
+ENDIF
+MASTER = 0
+MAXBASE:MASTER:0 = MAX(MAXBASE:MASTER:0, INIT_STAMINA)
+BASE:MASTER:0 = MAXBASE:MASTER:0
+IF CFLAG:MASTER:13 <= 0
+	CFLAG:MASTER:13 = 10
+ENDIF
+IF CFLAG:MASTER:14 <= 0
+	CFLAG:MASTER:14 = 10
+ENDIF
+
+; 建立內建 AI 副官 NAVI (Chara001)
+IF EXISTCSV(1)
+	ADDCHARA 1
+ELSE
+	ADDVOIDCHARA
+	NO:1 = 1
+	NAME:1 = NAVI
+	CALLNAME:1 = NAVI
+ENDIF
+TARGET = 1
+CFLAG:TARGET:0 = 0
+CFLAG:TARGET:1 = 0
+CFLAG:TARGET:10 = 1
+CFLAG:TARGET:11 = 1
+IF CFLAG:TARGET:12 == SPEC_NONE
+	CFLAG:TARGET:12 = SPEC_NAV
+ENDIF
+IF CFLAG:TARGET:50 <= 0
+	CFLAG:TARGET:50 = COLOR_NAVI_DEFAULT
+ENDIF
+
+; 載入可招募人類船員 (Chara002～004)
+CALL SYSTEM_INIT_RECRUITABLE_CREW
+
+; 進入序章與開局自訂
+CALL SYSTEM_PROLOGUE
+FLAG:0 = 1
+
+BEGIN SHOP
+
+@SHOW_SHOP
+IF CHARANUM <= 0
+	RETURN 0
+ENDIF
+CALL SYSTEM_DAY_LOOP
+IF CHARANUM <= 0
+	RETURN 0
+ENDIF
+RESTART
+
+; ------------------------------------------
+; 顯示頂部狀態欄
+; ------------------------------------------
+@SYSTEM_PRINT_STATUS
+IF CHARANUM <= 0 || MASTER < 0 || MASTER >= CHARANUM
+	RETURN 0
+ENDIF
+DRAWLINE
+SETCOLOR COLOR_SYSTEM
+IF FLAG:10 == SHIP_STATE_SAILING
+	PRINTFORML 【第 {DAY} 天｜%GET_TIME_NAME(TIME)%】 狀態：航行中（前往 %GET_STATION_NAME(FLAG:12)%｜剩餘 {FLAG:13} 天）
+ELSE
+	PRINTFORML 【第 {DAY} 天｜%GET_TIME_NAME(TIME)%】 狀態：停靠中（%GET_STATION_NAME(FLAG:11)%）
+ENDIF
+RESETCOLOR
+PRINTFORML 艦長：%CALLNAME:MASTER%　體力：{BASE:MASTER:0}/{MAXBASE:MASTER:0}　信用點：{MONEY} Cr　聲譽：{FLAG:111}
+PRINTFORML 船艦資源：燃料 {FLAG:100}/{FLAG:104} ／ 食物 {FLAG:101}/{FLAG:105} ／ 飲用水 {FLAG:102}/{FLAG:106} ／ 船體耐久 {FLAG:103}/{FLAG:109}（速度：{FLAG:112}）
+IF FLAG:14 > 0
+	PRINTFORML 當前委託：編號 #{FLAG:14}（目的地：%GET_STATION_NAME(FLAG:12)%｜報酬：{FLAG:15} Cr）
+ENDIF
+IF TARGET >= 0 && TARGET < CHARANUM
+	PRINTFORML 副官：%CALLNAME:TARGET%（專長：%GET_SPEC_NAME(CFLAG:TARGET:12)%｜好感度：{CFLAG:TARGET:0}）
+ENDIF
+IF FLAG:10 == SHIP_STATE_SAILING
+	CALL KOJO_CALL("VOYAGE_COMMENT", 0, 0)
+ENDIF
+DRAWLINE
+RETURN 0
+
+; ------------------------------------------
+; 取得時段名稱
+; ------------------------------------------
+@GET_TIME_NAME(ARG_TIME)
+#FUNCTIONS
+#DIM ARG_TIME
+SELECTCASE ARG_TIME
+	CASE TIME_MORNING
+		RETURNF "早上"
+	CASE TIME_NOON
+		RETURNF "中午"
+	CASE TIME_NIGHT
+		RETURNF "晚上"
+	CASEELSE
+		RETURNF "未知時段"
+ENDSELECT
+
+; ------------------------------------------
+; 取得站點名稱（對應 FLAG:11 / FLAG:12）
+; ------------------------------------------
+@GET_STATION_NAME(ARG_STATION)
+#FUNCTIONS
+#DIM ARG_STATION
+SELECTCASE ARG_STATION
+	CASE STATION_GALILEO
+		RETURNF "加利略太空站（地球軌道）"
+	CASE STATION_LUNA
+		RETURNF "露娜港（月球表面）"
+	CASE STATION_GAEA
+		RETURNF "蓋亞科研觀測站（木衛二軌道）"
+	CASEELSE
+		RETURNF "未知站點"
+ENDSELECT
+
+; ------------------------------------------
+; 取得舊版位置名稱（相容 FLAG:1）
+; ------------------------------------------
+@GET_LOC_NAME(ARG_LOC)
+#FUNCTIONS
+#DIM ARG_LOC
+SELECTCASE ARG_LOC
+	CASE LOC_IN_SPACE
+		RETURNF "航行中（內太陽系航道）"
+	CASE LOC_GALILEO
+		RETURNF "加利略太空站（地球軌道）"
+	CASE LOC_LUNA
+		RETURNF "露娜港（月球表面）"
+	CASE LOC_GAEA
+		RETURNF "蓋亞科研觀測站（木衛二軌道）"
+	CASEELSE
+		RETURNF "未知空域"
+ENDSELECT
+
+; ------------------------------------------
+; 取得專長名稱
+; ------------------------------------------
+@GET_SPEC_NAME(ARG_SPEC)
+#FUNCTIONS
+#DIM ARG_SPEC
+SELECTCASE ARG_SPEC
+	CASE SPEC_NAV
+		RETURNF "導航"
+	CASE SPEC_NEGOTIATE
+		RETURNF "談判"
+	CASE SPEC_LOGISTICS
+		RETURNF "後勤"
+	CASE SPEC_RECON
+		RETURNF "偵察"
+	CASE SPEC_GUNNER
+		RETURNF "砲手"
+	CASEELSE
+		RETURNF "未設定"
+ENDSELECT
+
+; ------------------------------------------
+; 初始化可招募人類船員（優先讀取 Chara002～004.csv，無則建立預設資料）
+; ------------------------------------------
+@SYSTEM_INIT_RECRUITABLE_CREW
+IF EXISTCSV(2)
+	ADDCHARA 2
+ELSE
+	ADDVOIDCHARA
+	NO:2 = 2
+	NAME:2 = 蘭頓・韋德
+	CALLNAME:2 = 蘭頓
+	CFLAG:2:10 = 0
+	CFLAG:2:11 = 0
+	CFLAG:2:12 = SPEC_RECON
+	CFLAG:2:13 = 10
+	CFLAG:2:14 = 10
+	CFLAG:2:15 = 20
+	CFLAG:2:16 = 250
+	CFLAG:2:17 = STATION_GALILEO
+	CFLAG:2:50 = 0x99CCFF
+ENDIF
+
+IF EXISTCSV(3)
+	ADDCHARA 3
+ELSE
+	ADDVOIDCHARA
+	NO:3 = 3
+	NAME:3 = 亞當斯・柯特
+	CALLNAME:3 = 亞當斯
+	CFLAG:3:10 = 0
+	CFLAG:3:11 = 0
+	CFLAG:3:12 = SPEC_GUNNER
+	CFLAG:3:13 = 10
+	CFLAG:3:14 = 8
+	CFLAG:3:15 = 30
+	CFLAG:3:16 = 350
+	CFLAG:3:17 = STATION_LUNA
+	CFLAG:3:50 = 0xFFCC99
+ENDIF
+
+IF EXISTCSV(4)
+	ADDCHARA 4
+ELSE
+	ADDVOIDCHARA
+	NO:4 = 4
+	NAME:4 = 伊莉莎白・溫特
+	CALLNAME:4 = 伊莉莎白
+	CFLAG:4:10 = 0
+	CFLAG:4:11 = 0
+	CFLAG:4:12 = SPEC_NAV
+	CFLAG:4:13 = 8
+	CFLAG:4:14 = 8
+	CFLAG:4:15 = 25
+	CFLAG:4:16 = 300
+	CFLAG:4:17 = STATION_GALILEO
+	CFLAG:4:50 = 0xCC99FF
+ENDIF
+RETURN 0

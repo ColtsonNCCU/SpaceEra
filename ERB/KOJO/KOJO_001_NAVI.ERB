@@ -1,0 +1,433 @@
+﻿; 目標路徑：ERB/KOJO/KOJO_001_NAVI.ERB
+; 編碼：UTF-8 (with BOM)
+; 說明：內建 AI 副官 NAVI（Chara001）專屬口上
+; 依據：CHARACTER_NAVI.md（微毒舌理性務實派 × 外冷內熱可靠副官）
+; 更新：階段四之四耐久上限改讀 FLAG:109，並補充送禮／體力道具回復台詞
+
+; ===========================================================================
+; @KOJO_1_BRIDGE_TALK(ARG_TIME, ARG_EXTRA)
+; 用途：序章報到、停靠站點日常與航行中艦橋聊天
+; 參數：ARG_TIME (0=早、1=午、2=晚) / ARG_EXTRA (預留 0)
+; ===========================================================================
+@KOJO_1_BRIDGE_TALK(ARG_TIME, ARG_EXTRA)
+#DIM ARG_TIME
+#DIM ARG_EXTRA
+#DIM L_COLOR
+#DIM L_FAV
+#DIM L_ROLL
+
+L_COLOR = CFLAG:TARGET:50
+IF L_COLOR <= 0
+	L_COLOR = 0x66CCFF
+ENDIF
+L_FAV = CFLAG:TARGET:0
+
+SETCOLOR L_COLOR
+
+; 序章首次報到（CFLAG:100 == 0 且處於早時段、進度為序章）
+IF CFLAG:TARGET:100 == 0 && FLAG:0 == 0
+	PRINTFORML 「艦橋電力回復，核心邏輯啟動完畢。……感測器校準完成。」
+	PRINTFORML 「歡迎登船，艦長。先說壞消息：左舷管線老化、循環空調帶點金屬味，這艘船在報廢邊緣徘徊得很努力。」
+	PRINTFORML 「好消息是——至少你還附贈了一個能幫你盯著這一切的內建副官。」
+	PRINTFORML 「預設識別代號為 %CALLNAME:TARGET%。如果艦長覺得順耳就保留，不滿意也可以隨時在接下來的設定裡覆寫。」
+	CFLAG:TARGET:100 = 1
+	RESETCOLOR
+	RETURN 1
+ENDIF
+
+; 遞增對話次數
+CFLAG:TARGET:1 += 1
+
+SELECTCASE ARG_TIME
+	CASE 0
+		; 早上：區分航行中與停靠中
+		IF FLAG:10 == 1
+			IF L_FAV >= 60
+				PRINTFORML 「早安，艦長。距離目的地還有 {FLAG:13} 天航程，船體狀況我都盯著呢。」
+				PRINTFORML 「趁早上精神好，先把該整備的弄完，累了就早點休息喔。」
+			ELSEIF L_FAV >= 20
+				PRINTFORML 「早安，艦長。目前位於航行途中，剩餘 {FLAG:13} 天。建議早上先巡視一下船體或整理貨艙，多少能替這艘老船續點命。」
+			ELSE
+				PRINTFORML 「早安，艦長。航程剩餘 {FLAG:13} 天。請決定今天的艦艇整備項目，別等到管線爆裂才想起還有維修這回事。」
+			ENDIF
+		ELSE
+			; 停靠中：依站點微調（0=加利略太空站、1=露娜港）
+			IF L_FAV >= 60
+				IF FLAG:11 == 1
+					PRINTFORML 「早安，艦長。露娜港外頭的月塵在清晨燈光下其實挺漂亮的，咖啡機雖然吵，但總算煮好了。」
+				ELSE
+					PRINTFORML 「早安，艦長。加利略太空站的軌道窗口已經計算好了，咖啡機雖然還是有點吵，但總算把你的那杯煮好了。」
+				ENDIF
+				PRINTFORML 「今天的補給與委託都在掌握中……準備好出發的話，隨時下令吧。」
+			ELSEIF L_FAV >= 20
+				IF FLAG:11 == 1
+					PRINTFORML 「早安，艦長。露娜港的離港佇列暫時不長，趁還沒塞車，先去看看有沒有順路的返航委託如何？」
+				ELSE
+					PRINTFORML 「早安，艦長。加利略太空站的離港佇列暫時不長，趁聯邦巡邏隊還沒開始例行抽檢，早點決定今天的委託如何？」
+				ENDIF
+				IF CFLAG:TARGET:12 == 1
+					PRINTFORML 「我已經先幫你微調過推進矢量，至少能省下一點點不該浪費的燃料。」
+				ELSEIF CFLAG:TARGET:12 == 2
+					PRINTFORML 「提醒你，接委託時別急著點頭，老油條仲介最喜歡對剛拿執照的新人壓價。」
+				ELSE
+					PRINTFORML 「飲用水濾芯今天還在安全線內，但還是別忘記隨時留意存量。」
+				ENDIF
+			ELSE
+				PRINTFORML 「早安，艦長。系統狀態：勉強及格。建議今天優先處理短途委託，別一開始就想挑戰這艘船的骨架極限。」
+			ENDIF
+		ENDIF
+
+	CASE 1
+		; 中午：航行中艦橋閒聊
+		IF CFLAG:TARGET:102 == 1 && CFLAG:TARGET:101 == 0
+			PRINTFORML 「……順帶一提，我還記得之前加速繞過求救訊號的事。」
+			PRINTFORML 「以燃料效率來說那是正確解，但太冷靜的計算有時會讓人錯失更重要的東西。……算了，這不在副官的職責範圍內，我就說到這裡。」
+			CFLAG:TARGET:101 = 1
+		ELSEIF L_FAV >= 60
+			L_ROLL = RAND:2
+			IF L_ROLL == 0
+				PRINTFORML 「艦長，這段軌道很平穩，稍微放空一下也沒關係。」
+				PRINTFORML 「……嗯？問我會不會覺得無聊？只要船還在飛、而你還坐在這個位子上，運算核心就一直覺得很安靜。」
+			ELSE
+				PRINTFORML 「剛剛整理舊船日誌時，發現這艘船以前去過露娜港好幾百次。」
+				PRINTFORML 「如果以後賺夠了信用點，我也想跟你一起去看看小行星帶之外的地方……當然，前提是先把船體修到不會被海盜一砲打穿。」
+			ENDIF
+		ELSEIF L_FAV >= 20
+			L_ROLL = RAND:2
+			IF L_ROLL == 0
+				PRINTFORML 「你看起來適應這間狹小艦橋的速度比預期中快。是因為心大，還是根本沒注意到座椅下方有條裸露的舊線路？」
+				PRINTFORML 「開玩笑的，那條線我早就在系統圖上標記停用了。應該啦。」
+			ELSE
+				IF CFLAG:TARGET:12 == 1
+					PRINTFORML 「沒有躍遷引擎的航行其實很考驗耐心。不過只要軌道參數算得夠漂亮，光是看著燃料表穩穩停著，我就覺得很舒服。」
+				ELSEIF CFLAG:TARGET:12 == 2
+					PRINTFORML 「等下一次回站裡，要不要試著跟商人討價還價？我可以在你耳邊即時提示他們的底價區間。」
+				ELSE
+					PRINTFORML 「今天的濃縮營養餐……我幫你把加熱功率調高了 5％。別誤會，只是怕艦長吃壞肚子會影響航行判斷。」
+				ENDIF
+			ENDIF
+		ELSE
+			L_ROLL = RAND:2
+			IF L_ROLL == 0
+				PRINTFORML 「跟內建 AI 聊天算是減壓嗎？根據心理學資料庫，這通常是新手船長在寂靜航道上會出現的正常現象。」
+				PRINTFORML 「既然艦長要求，我可以陪你多說兩句。只是建議你別期待我會講什麼好笑的段子。」
+			ELSE
+				PRINTFORML 「這艘船在跳蚤市場的成交價確實低得驚人。幸好我的核心記憶體沒有一起跟著貶值，至少目前是這樣。」
+			ENDIF
+		ENDIF
+
+	CASE 2
+		; 晚上：航行收尾 / 睡前
+		IF L_FAV >= 60
+			PRINTFORML 「今天辛苦你了，艦長。夜間巡航由我接手，你安心去睡吧。」
+			PRINTFORML 「明天也一樣，不管航線通往哪裡，我都會在這裡等你。」
+		ELSEIF L_FAV >= 20
+			PRINTFORML 「燈光已經調暗成夜間模式。熬夜並不會讓這艘船飛得比較快，快回寢室休息吧，艦長。」
+		ELSE
+			PRINTFORML 「夜間值勤模式啟動。請艦長確保基本睡眠時數，我可不想明天還要緊急搜尋『如何在艦長昏迷時自動返航』的檔案。」
+		ENDIF
+ENDSELECT
+
+RESETCOLOR
+RETURN 1
+
+; ===========================================================================
+; @KOJO_1_RESOURCE_CHANGE(ARG_RES_TYPE, ARG_DELTA)
+; 用途：資源增減與夜間結算回饋
+; 參數：ARG_RES_TYPE (0=信用點、1=聲譽、2=燃料、3=體力、4=好感度、
+;                     5=船體耐久、6=食物、7=飲用水)
+;       ARG_DELTA    (變動量，可為正負整數)
+; ===========================================================================
+@KOJO_1_RESOURCE_CHANGE(ARG_RES_TYPE, ARG_DELTA)
+#DIM ARG_RES_TYPE
+#DIM ARG_DELTA
+#DIM L_COLOR
+#DIM L_FAV
+
+L_COLOR = CFLAG:TARGET:50
+IF L_COLOR <= 0
+	L_COLOR = 0x66CCFF
+ENDIF
+L_FAV = CFLAG:TARGET:0
+
+SETCOLOR L_COLOR
+
+SELECTCASE ARG_RES_TYPE
+	CASE 0
+		; 信用點
+		IF ARG_DELTA > 0
+			IF L_FAV >= 60
+				PRINTFORML 「帳面增加 {ARG_DELTA} 信用點。做得好，艦長，離我們把這艘船換裝得像樣一點，又更近一步了。」
+			ELSE
+				PRINTFORML 「入帳 {ARG_DELTA} 信用點。建議優先留作補給與維修預備金，別急著拿去買華而不實的艦橋擺飾。」
+			ENDIF
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「支出 {ABS(ARG_DELTA)} 信用點。……雖然心痛，但只要人跟船都還在軌道上，就還不算最糟的交易。」
+		ENDIF
+
+	CASE 1
+		; 聲譽
+		IF ARG_DELTA > 0
+			PRINTFORML 「聯邦與航道通訊網對你的評價上升了 {ARG_DELTA} 點。繼續保持下去，之後應該就能接到報酬像樣點的高階委託了。」
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「聲譽下滑 {ABS(ARG_DELTA)} 點。在這片沒有躍遷引擎的太陽系裡，名聲有時比燃料還難補滿，艦長。」
+		ENDIF
+
+	CASE 2
+		; 燃料（補給站購買、整理貨艙入庫與每日消耗）
+		IF ARG_DELTA > 0
+			IF FLAG:10 == 0 && FLAG:11 == 1
+				PRINTFORML 「燃料補入 {ARG_DELTA} 單位。露娜港的油價確實比加利略貴了一截，但總比在半路拋錨付拖船費划算。」
+			ELSEIF RAND:2 == 0
+				PRINTFORML 「燃料入庫 {ARG_DELTA} 單位，推進槽讀數穩定回升。終於不用盯著那根紅色指針提心吊膽了。」
+			ELSE
+				PRINTFORML 「補充燃料 {ARG_DELTA} 單位完成。管線壓力正常，看來這次加的油品質還算對得起價錢。」
+			ENDIF
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「燃料支出 {ABS(ARG_DELTA)}。請留意殘量，小行星帶裡可沒有隨招隨停的加油站。」
+		ENDIF
+
+	CASE 3
+		; 體力
+		IF ARG_DELTA >= 20
+			IF RAND:2 == 0
+				PRINTFORML 「咖啡因濃度迅速上升……總之，看起來精神好多了呢，艦長。可別仗著有濃縮咖啡就連軸轉喔。」
+			ELSE
+				PRINTFORML 「體力回復 {ARG_DELTA} 點。偶爾藉助補給撐一下可以，但該睡的時候還是要睡。」
+			ENDIF
+		ELSEIF ARG_DELTA > 0
+			PRINTFORML 「生命徵象略微回穩。偶爾喘口氣也好，再怎麼能撐的人類也是會累的。」
+		ELSEIF ARG_DELTA < 0
+			IF L_FAV >= 20
+				PRINTFORML 「艦長的心率有些疲憊了。這不是擔心，只是風險評估——過度疲勞的駕駛員是航安最大變數。」
+			ELSE
+				PRINTFORML 「體力消耗確認。若出現暈眩或注意力下降，請立刻暫停作業。」
+			ENDIF
+		ENDIF
+
+	CASE 4
+		; 好感度
+		IF ARG_DELTA >= 10
+			IF L_FAV >= 60
+				PRINTFORML 「……居然還特地挑這種小東西送我？運算核心剛才短暫過熱了 0.5 秒……謝謝你，艦長，我會好好存進核心收藏區的。」
+			ELSEIF RAND:2 == 0
+				PRINTFORML 「送給我的？……雖然只是份紀念品，但能收到艦長的心意，感覺似乎不壞。已妥善收進資料夾了。」
+			ELSE
+				PRINTFORML 「這不是站點裡賣的小禮物嗎？算你有心了，艦長。……這可不是賄絡，只是友好度參數剛好上升了 {ARG_DELTA} 點而已。」
+			ENDIF
+		ELSEIF ARG_DELTA > 0
+			IF L_FAV >= 60
+				PRINTFORML 「……偵測到運算核心溫度微幅上升。大概是空調又老毛病發作了吧。總之，謝謝你，艦長。」
+			ELSE
+				PRINTFORML 「互動參數更新完成。……硬要說的話，跟艦長共事比原先預估的要順手一些。」
+			ENDIF
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「已記錄這次判斷。……我沒有生氣，只是對你的決策權重稍微下調了一點點而已。」
+		ENDIF
+
+	CASE 5
+		; 船體耐久（RES_HULL）
+		IF ARG_DELTA > 0
+			IF L_FAV >= 60
+				PRINTFORML 「船體耐久回復 {ARG_DELTA} 點。老實說，看著你拿焊接槍到處敲敲打打的背影……莫名覺得很安心。」
+			ELSE
+				PRINTFORML 「船體耐久回復 {ARG_DELTA} 點。雖然只是應急修補，但至少比讓這艘二手船在航道上散架來得強。」
+			ENDIF
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「警告：船體耐久下降 {ABS(ARG_DELTA)} 點。請把維修預算提前，否則下次裂開的可能就是艦橋玻璃了。」
+		ENDIF
+
+	CASE 6
+		; 食物（RES_FOOD）
+		IF ARG_DELTA > 0
+			IF RAND:2 == 0
+				PRINTFORML 「冷藏櫃補入食物 {ARG_DELTA} 單位。雖然還是那幾種壓縮口味，但至少不用擔心你半路餓昏在控制台前。」
+			ELSE
+				PRINTFORML 「食物入庫 {ARG_DELTA} 單位，已依保存期限排好。順帶一提，我幫你把比較難吃的那批放到最裡面了。」
+			ENDIF
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「今日消耗食物 {ABS(ARG_DELTA)} 單位。順帶提醒，我只吃電力不吃營養膏，所以這些全都是艦長你的份。」
+		ENDIF
+
+	CASE 7
+		; 飲用水（RES_WATER）
+		IF ARG_DELTA > 0
+			IF RAND:2 == 0
+				PRINTFORML 「飲用水槽補入 {ARG_DELTA} 單位，循環過濾指標正常。充足的水分比任何精神飲料都管用。」
+			ELSE
+				PRINTFORML 「飲用水入庫 {ARG_DELTA} 單位完成。在深空裡，純淨水有時比信用點還讓人安心呢。」
+			ENDIF
+		ELSEIF ARG_DELTA < 0
+			PRINTFORML 「今日消耗飲用水 {ABS(ARG_DELTA)} 單位。請留意剩餘水位，脫水會直接拉低你的航行判斷力。」
+		ENDIF
+ENDSELECT
+
+RESETCOLOR
+RETURN 1
+
+; ===========================================================================
+; @KOJO_1_EVENT_REACT(ARG_EVENT_ID, ARG_CHOICE)
+; 用途：航行事件選項反應
+; 參數：ARG_EVENT_ID (1=求救訊號、2=聯邦盤查、3=漂流殘骸)
+;       ARG_CHOICE   (玩家選項 0/1/2)
+; ===========================================================================
+@KOJO_1_EVENT_REACT(ARG_EVENT_ID, ARG_CHOICE)
+#DIM ARG_EVENT_ID
+#DIM ARG_CHOICE
+#DIM L_COLOR
+
+L_COLOR = CFLAG:TARGET:50
+IF L_COLOR <= 0
+	L_COLOR = 0x66CCFF
+ENDIF
+
+SETCOLOR L_COLOR
+
+SELECTCASE ARG_EVENT_ID
+	CASE 1
+		; 中午事件 1：微弱的求救訊號
+		SELECTCASE ARG_CHOICE
+			CASE 0
+				IF FLAG:200 == 1
+					PRINTFORML 「救援目標已完成基本處置，對方感謝到差點把通訊頻道塞爆。」
+					PRINTFORML 「……雖然一開始我很想念你偏離航線的風險太高，但這次幹得真漂亮，艦長。」
+				ELSEIF FLAG:200 == 2
+					PRINTFORML 「切離交火區確認！……哈啊，語音模組剛才延遲了 0.3 秒，你沒聽到對吧？」
+					PRINTFORML 「下次再遇到來路不明的求救訊號，至少先做好這是海盜誘餌的心理準備，好嗎？」
+				ELSE
+					PRINTFORML 「決定偏離航線靠近目標嗎？風險係數上升，我已經先把緊急推進備妥，隨時準備拉你一把。」
+				ENDIF
+			CASE 1
+				PRINTFORML 「座標與訊號特徵已封包發送給地球聯邦值勤中心。零風險、零額外燃料支出，標準的教科書式判斷。」
+				PRINTFORML 「老實說，對一艘二手小型運輸船而言，這樣反而是最聰明的選擇。」
+			CASE 2
+				CFLAG:TARGET:102 = 1
+				PRINTFORML 「航線鎖定，推進器維持原功率通過。……已將該求救座標自雷達警示列移除。」
+				PRINTFORML 「確實讓今天的燃料消耗降了 10％。但如果你問我的意見……有時候，太過冷靜反而會錯過什麼。」
+		ENDSELECT
+
+	CASE 2
+		; 中午事件 2：聯邦巡邏艦的例行盤查
+		SELECTCASE ARG_CHOICE
+			CASE 0
+				PRINTFORML 「檢查結束，艙壓與貨單皆無異常。老實受檢雖然耗時又耗體力，但至少我們不用擔心被貼上問題船隻的標籤。」
+				PRINTFORML 「建議艦長先喘口氣，跟聯邦官僚打交道確實比駕駛舊船還累人。」
+			CASE 1
+				PRINTFORML 「『手續費』已從帳面劃撥……效率提升 80％，道德評分暫時略過不計。」
+				PRINTFORML 「我不反對偶爾用信用點省時間，只是希望艦長別把這套養成習慣，畢竟我們的錢包沒有巡邏艦的裝甲那麼厚。」
+			CASE 2
+				PRINTFORML 「竟敢直接拿航行條例頂回聯邦戰艦的值勤官……你的膽量數據剛才突破歷史新高了，艦長。」
+				PRINTFORML 「這類高風險交涉贏了很痛快、輸了很傷荷包，下次要賭之前最好先看看我們的帳面餘額。」
+		ENDSELECT
+
+	CASE 3
+		; 中午事件 3：漂流的無人貨櫃／衛星殘骸
+		SELECTCASE ARG_CHOICE
+			CASE 0
+				PRINTFORML 「回收作業完成，機械臂竟然沒有在關鍵時刻卡住，這大概是本週最大的奇蹟。」
+				PRINTFORML 「雖然今天的燃料消耗會多出 10％，但這種深空摸彩本來就是有賺有賠嘛。」
+			CASE 1
+				PRINTFORML 「已將殘骸軌道參數上傳給鄰近太空站。零碰撞風險、順手累積好評價，我喜歡這種乾淨俐落的處置方式。」
+			CASE 2
+				PRINTFORML 「保持節能航速直接通過，今天燃料消耗可以省下 10％。外頭漂著的東西十有八九是麻煩或垃圾，省點油最實在。」
+		ENDSELECT
+ENDSELECT
+
+RESETCOLOR
+RETURN 1
+
+; ===========================================================================
+; @KOJO_1_VOYAGE_COMMENT(ARG_1, ARG_2)
+; 用途：航行中主畫面之簡短副官評語（共 19 句）
+; 構成：燃料 4 句 + 食物 4 句 + 飲用水 4 句 + 船體耐久 4 句 + 日常閒聊 3 句
+; 參數：ARG_1 / ARG_2（預留 0）
+; ===========================================================================
+@KOJO_1_VOYAGE_COMMENT(ARG_1, ARG_2)
+#DIM ARG_1
+#DIM ARG_2
+#DIM L_COLOR
+#DIM L_CAT
+#DIM L_PCT
+#DIM L_MAX
+#DIM L_IDLE
+
+L_COLOR = CFLAG:TARGET:50
+IF L_COLOR <= 0
+	L_COLOR = 0x66CCFF
+ENDIF
+
+SETCOLOR L_COLOR
+
+L_CAT = RAND:5
+SELECTCASE L_CAT
+	CASE 0
+		; 燃料（FLAG:100 / FLAG:104）
+		L_MAX = MAX(1, FLAG:104)
+		L_PCT = FLAG:100 * 100 / L_MAX
+		IF L_PCT >= 75
+			PRINTFORML 「燃料存量充裕，推進系統也能難得地喘口氣。」
+		ELSEIF L_PCT >= 50
+			PRINTFORML 「燃料還過半，但沒有躍遷引擎的航程可容不得亂燒。」
+		ELSEIF L_PCT >= 25
+			PRINTFORML 「燃料降到一半以下了，艦長，進港後記得優先補油。」
+		ELSE
+			PRINTFORML 「警告：燃料瀕臨見底——我可不想在深空裡等著被拖船敲竹槓。」
+		ENDIF
+
+	CASE 1
+		; 食物（FLAG:101 / FLAG:105）
+		L_MAX = MAX(1, FLAG:105)
+		L_PCT = FLAG:101 * 100 / L_MAX
+		IF L_PCT >= 75
+			PRINTFORML 「食物庫存非常充足，至少短期內不用啃過期的應急口糧。」
+		ELSEIF L_PCT >= 50
+			PRINTFORML 「食物庫存穩健，雖然口味依舊單調得像打包泡棉。」
+		ELSEIF L_PCT >= 25
+			PRINTFORML 「冷藏櫃開始空出一半了，接下來記得留意一下配給份量。」
+		ELSE
+			PRINTFORML 「食物快見底了，艦長。我是不會餓，但我可不想陪你挨餓。」
+		ENDIF
+
+	CASE 2
+		; 飲用水（FLAG:102 / FLAG:106）
+		L_MAX = MAX(1, FLAG:106)
+		L_PCT = FLAG:102 * 100 / L_MAX
+		IF L_PCT >= 75
+			PRINTFORML 「飲用水槽滿滿噹噹，淨水濾芯的讀數也相當漂亮。」
+		ELSEIF L_PCT >= 50
+			PRINTFORML 「飲用水存量正常，別忘了按時補水保持清醒。」
+		ELSEIF L_PCT >= 25
+			PRINTFORML 「飲用水不到一半了，建議控制一下非必要的用水消耗。」
+		ELSE
+			PRINTFORML 「警告：飲用水嚴重不足！沒水撐不過深空航線的，艦長。」
+		ENDIF
+
+	CASE 3
+		; 船體耐久（FLAG:103 / FLAG:109）
+		L_MAX = MAX(1, FLAG:109)
+		L_PCT = FLAG:103 * 100 / L_MAX
+		IF L_PCT >= 75
+			PRINTFORML 「船體狀態出乎意料地硬朗，看來這艘二手船還挺耐操。」
+		ELSEIF L_PCT >= 50
+			PRINTFORML 「外殼有些細微疲勞痕跡，有空的話建議安排臨時修補。」
+		ELSEIF L_PCT >= 25
+			PRINTFORML 「警告：裝甲疲勞加劇，左舷管線的異音變得有點太熱鬧了。」
+		ELSE
+			PRINTFORML 「船體耐久亮紅燈了！再不修補，我們可能要比貨物先散架。」
+		ENDIF
+
+	CASE 4
+		; 日常閒聊（3 句）
+		L_IDLE = RAND:3
+		SELECTCASE L_IDLE
+			CASE 0
+				PRINTFORML 「窗外除了星光就是黑暗，不過有你在艦橋上倒也不算太安靜。」
+			CASE 1
+				PRINTFORML 「咖啡機剛剛又發出怪聲，我猜它正在抗議自己沒被列入維修預算。」
+			CASE 2
+				PRINTFORML 「軌道參數一切正常，趁現在稍微伸個懶腰也不違反航行條例喔。」
+		ENDSELECT
+ENDSELECT
+
+RESETCOLOR
+RETURN 1
